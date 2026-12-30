@@ -139,9 +139,9 @@
     height: 28px;
   }
   .tabSwitcherButton {
-    min-width: 30px;
-    height: 26px;
-    padding: 0 6px;
+    min-width: 36px;
+    height: 30px;
+    padding: 0 9px;
   }
 }
 

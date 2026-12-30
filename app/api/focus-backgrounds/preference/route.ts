@@ -21,7 +21,14 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
 import { CANONICAL_CLASSIC_SLUG } from "@/lib/focus-background-client";
 import { getUserBackgroundSignedUrl } from "@/lib/supabase-storage";
-import { isValidFocusBackgroundSource, FocusBackgroundSource, normalizeLayoutKey } from "@/lib/focus-background-types";
+import {
+  isValidBackdropViewport,
+  isValidFocusBackgroundSource,
+  normalizeBackdropViewport,
+  FocusBackgroundSource,
+  FocusBackgroundViewport,
+  normalizeLayoutKey,
+} from "@/lib/focus-background-types";
 
 export const dynamic = "force-dynamic";
 
@@ -36,31 +43,105 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const rawViewport = req.nextUrl?.searchParams?.get("viewport");
+    if (rawViewport !== null && rawViewport !== undefined && !isValidBackdropViewport(rawViewport)) {
+      return NextResponse.json(
+        { error: "Invalid viewport. Must be 'desktop' or 'mobile'." },
+        { status: 400, headers: PRIVATE_NO_STORE_HEADERS }
+      );
+    }
+    const targetViewport: FocusBackgroundViewport = normalizeBackdropViewport(rawViewport);
+    const isMobileViewport = targetViewport === "mobile";
+
     const user = await prisma.user.findUnique({
       where: { id: session.userId },
-      select: {
-        id: true,
-        focusBackgroundSource: true,
-        selectedFocusBackgroundId: true,
-        selectedCustomBackgroundId: true,
-        focusBackgroundPreferenceVersion: true,
-        selectedFocusBackground: {
-          include: { category: true },
-        },
-        selectedCustomBackground: true,
-      },
+      select: isMobileViewport
+        ? {
+            id: true,
+            mobileFocusBackgroundSource: true,
+            selectedMobileFocusBackgroundId: true,
+            selectedMobileCustomBackgroundId: true,
+            focusBackgroundPreferenceVersion: true,
+            selectedMobileFocusBackground: {
+              include: { category: true },
+            },
+            selectedMobileCustomBackground: true,
+          }
+        : {
+            id: true,
+            focusBackgroundSource: true,
+            selectedFocusBackgroundId: true,
+            selectedCustomBackgroundId: true,
+            focusBackgroundPreferenceVersion: true,
+            selectedFocusBackground: {
+              include: { category: true },
+            },
+            selectedCustomBackground: true,
+          },
     });
 
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
+    type OfficialBgRow = {
+      id: number;
+      isActive: boolean;
+      viewport?: string | null;
+      category?: { slug: string; isActive: boolean } | null;
+    };
+    type CustomBgRow = {
+      id: number;
+      userId: number;
+      name: string;
+      storagePath: string;
+      viewport?: string | null;
+      width: number;
+      height: number;
+      aspectRatio: number;
+      focalX: number | null;
+      focalY: number | null;
+      timerPosition: string | null;
+      layoutKey: string | null;
+      fileSize: number | null;
+      mimeType: string | null;
+      createdAt: Date;
+    };
+    const userRow = user as unknown as {
+      focusBackgroundSource?: string | null;
+      mobileFocusBackgroundSource?: string | null;
+      selectedFocusBackgroundId?: number | null;
+      selectedMobileFocusBackgroundId?: number | null;
+      selectedCustomBackgroundId?: number | null;
+      selectedMobileCustomBackgroundId?: number | null;
+      selectedFocusBackground?: OfficialBgRow | null;
+      selectedMobileFocusBackground?: OfficialBgRow | null;
+      selectedCustomBackground?: CustomBgRow | null;
+      selectedMobileCustomBackground?: CustomBgRow | null;
+    };
+
+    const rawSource = isMobileViewport
+      ? userRow.mobileFocusBackgroundSource
+      : userRow.focusBackgroundSource;
+    const selectedOfficialId: number | null = isMobileViewport
+      ? (userRow.selectedMobileFocusBackgroundId ?? null)
+      : (userRow.selectedFocusBackgroundId ?? null);
+    const selectedCustomId: number | null = isMobileViewport
+      ? (userRow.selectedMobileCustomBackgroundId ?? null)
+      : (userRow.selectedCustomBackgroundId ?? null);
+    const selectedOfficialBg = isMobileViewport
+      ? userRow.selectedMobileFocusBackground
+      : userRow.selectedFocusBackground;
+    const selectedCustomBg = isMobileViewport
+      ? userRow.selectedMobileCustomBackground
+      : userRow.selectedCustomBackground;
+
     const version = user.focusBackgroundPreferenceVersion ?? 0;
     const source: FocusBackgroundSource =
-      (user.focusBackgroundSource as FocusBackgroundSource) ||
-      (user.selectedFocusBackgroundId
+      (rawSource as FocusBackgroundSource) ||
+      (selectedOfficialId
         ? "official"
-        : user.selectedCustomBackgroundId
+        : selectedCustomId
         ? "custom"
         : "classic");
 
@@ -70,6 +151,7 @@ export async function GET(req: NextRequest) {
         {
           initialized: false,
           version: 0,
+          viewport: targetViewport,
           source: "classic",
           backgroundId: null,
           categorySlug: CANONICAL_CLASSIC_SLUG,
@@ -80,11 +162,12 @@ export async function GET(req: NextRequest) {
     }
 
     // 2. If preference is Classic
-    if (source === "classic" || (!user.selectedFocusBackgroundId && !user.selectedCustomBackgroundId)) {
+    if (source === "classic" || (!selectedOfficialId && !selectedCustomId)) {
       return NextResponse.json(
         {
           initialized: true,
           version,
+          viewport: targetViewport,
           source: "classic",
           backgroundId: null,
           categorySlug: CANONICAL_CLASSIC_SLUG,
@@ -96,26 +179,46 @@ export async function GET(req: NextRequest) {
 
     // 3. Official Background Resolution
     if (source === "official") {
-      const bg = user.selectedFocusBackground;
-      const isInvalid = !bg || !bg.isActive || !bg.category || !bg.category.isActive;
+      const bg = selectedOfficialBg;
+      const isInvalid =
+        !bg ||
+        !bg.isActive ||
+        !bg.category ||
+        !bg.category.isActive ||
+        normalizeBackdropViewport(bg.viewport) !== targetViewport;
 
-      if (isInvalid) {
+      if (!bg || !bg.category || isInvalid) {
         // Conditional stale cleanup race protection: update only if still holding this stale ID and source
-        const staleId = user.selectedFocusBackgroundId;
+        const staleId = selectedOfficialId;
         if (staleId !== null) {
-          const cleanupWhere: any = {
-            id: session.userId,
-            selectedFocusBackgroundId: staleId,
-          };
-          if (user.focusBackgroundSource) {
-            cleanupWhere.focusBackgroundSource = "official";
+          const cleanupWhere: any = isMobileViewport
+            ? {
+                id: session.userId,
+                selectedMobileFocusBackgroundId: staleId,
+              }
+            : {
+                id: session.userId,
+                selectedFocusBackgroundId: staleId,
+              };
+          if (rawSource) {
+            cleanupWhere[isMobileViewport ? "mobileFocusBackgroundSource" : "focusBackgroundSource"] =
+              "official";
           }
-          const cleanupData: any = {
-            selectedFocusBackgroundId: null,
-          };
-          if (user.focusBackgroundSource) {
-            cleanupData.focusBackgroundSource = "classic";
-            cleanupData.selectedCustomBackgroundId = null;
+          const cleanupData: any = isMobileViewport
+            ? {
+                selectedMobileFocusBackgroundId: null,
+              }
+            : {
+                selectedFocusBackgroundId: null,
+              };
+          if (rawSource) {
+            if (isMobileViewport) {
+              cleanupData.mobileFocusBackgroundSource = "classic";
+              cleanupData.selectedMobileCustomBackgroundId = null;
+            } else {
+              cleanupData.focusBackgroundSource = "classic";
+              cleanupData.selectedCustomBackgroundId = null;
+            }
           }
 
           await prisma.user.updateMany({
@@ -128,6 +231,7 @@ export async function GET(req: NextRequest) {
           {
             initialized: true,
             version,
+            viewport: targetViewport,
             source: "classic",
             backgroundId: null,
             categorySlug: CANONICAL_CLASSIC_SLUG,
@@ -142,6 +246,7 @@ export async function GET(req: NextRequest) {
         {
           initialized: true,
           version,
+          viewport: targetViewport,
           source: "official",
           backgroundId: bg.id,
           categorySlug: bg.category.slug,
@@ -153,25 +258,40 @@ export async function GET(req: NextRequest) {
 
     // 4. Custom User Background Resolution
     if (source === "custom") {
-      const customBg = user.selectedCustomBackground;
-      // Stale or unauthorized if missing or owner mismatch
-      const isInvalid = !customBg || customBg.userId !== session.userId;
+      const customBg = selectedCustomBg;
+      // Stale, wrong viewport, or unauthorized if missing or owner mismatch
+      const isInvalid =
+        !customBg ||
+        customBg.userId !== session.userId ||
+        normalizeBackdropViewport(customBg.viewport) !== targetViewport;
 
-      if (isInvalid) {
+      if (!customBg || isInvalid) {
         // Conditional stale cleanup race protection
-        const staleId = user.selectedCustomBackgroundId;
+        const staleId = selectedCustomId;
         if (staleId !== null) {
           await prisma.user.updateMany({
-            where: {
-              id: session.userId,
-              focusBackgroundSource: "custom",
-              selectedCustomBackgroundId: staleId,
-            },
-            data: {
-              focusBackgroundSource: "classic",
-              selectedFocusBackgroundId: null,
-              selectedCustomBackgroundId: null,
-            },
+            where: isMobileViewport
+              ? {
+                  id: session.userId,
+                  mobileFocusBackgroundSource: "custom",
+                  selectedMobileCustomBackgroundId: staleId,
+                }
+              : {
+                  id: session.userId,
+                  focusBackgroundSource: "custom",
+                  selectedCustomBackgroundId: staleId,
+                },
+            data: isMobileViewport
+              ? {
+                  mobileFocusBackgroundSource: "classic",
+                  selectedMobileFocusBackgroundId: null,
+                  selectedMobileCustomBackgroundId: null,
+                }
+              : {
+                  focusBackgroundSource: "classic",
+                  selectedFocusBackgroundId: null,
+                  selectedCustomBackgroundId: null,
+                },
           });
         }
 
@@ -179,6 +299,7 @@ export async function GET(req: NextRequest) {
           {
             initialized: true,
             version,
+            viewport: targetViewport,
             source: "classic",
             backgroundId: null,
             categorySlug: CANONICAL_CLASSIC_SLUG,
@@ -200,6 +321,7 @@ export async function GET(req: NextRequest) {
         {
           initialized: true,
           version,
+          viewport: targetViewport,
           source: "custom",
           backgroundId: customBg.id,
           categorySlug: "custom",
@@ -208,6 +330,7 @@ export async function GET(req: NextRequest) {
             id: customBg.id,
             userId: customBg.userId,
             name: customBg.name,
+            viewport: normalizeBackdropViewport(customBg.viewport),
             width: customBg.width,
             height: customBg.height,
             aspectRatio: customBg.aspectRatio,
@@ -231,6 +354,7 @@ export async function GET(req: NextRequest) {
       {
         initialized: true,
         version,
+        viewport: targetViewport,
         source: "classic",
         backgroundId: null,
         categorySlug: CANONICAL_CLASSIC_SLUG,
@@ -259,7 +383,16 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
     }
 
-    const { source: rawSource, backgroundId } = body;
+    const { source: rawSource, backgroundId, viewport: rawViewport } = body;
+
+    if (rawViewport !== undefined && !isValidBackdropViewport(rawViewport)) {
+      return NextResponse.json(
+        { error: "Invalid viewport. Must be 'desktop' or 'mobile'." },
+        { status: 400 }
+      );
+    }
+    const targetViewport: FocusBackgroundViewport = normalizeBackdropViewport(rawViewport);
+    const isMobileViewport = targetViewport === "mobile";
 
     // Resolve target source with backwards compatibility:
     // If source is not explicitly specified, deduce from backgroundId:
@@ -281,12 +414,19 @@ export async function PATCH(req: NextRequest) {
     if (targetSource === "classic") {
       const updated = await prisma.user.update({
         where: { id: session.userId },
-        data: {
-          focusBackgroundSource: "classic",
-          selectedFocusBackgroundId: null,
-          selectedCustomBackgroundId: null,
-          focusBackgroundPreferenceVersion: { increment: 1 },
-        },
+        data: isMobileViewport
+          ? {
+              mobileFocusBackgroundSource: "classic",
+              selectedMobileFocusBackgroundId: null,
+              selectedMobileCustomBackgroundId: null,
+              focusBackgroundPreferenceVersion: { increment: 1 },
+            }
+          : {
+              focusBackgroundSource: "classic",
+              selectedFocusBackgroundId: null,
+              selectedCustomBackgroundId: null,
+              focusBackgroundPreferenceVersion: { increment: 1 },
+            },
         select: {
           focusBackgroundPreferenceVersion: true,
         },
@@ -297,6 +437,7 @@ export async function PATCH(req: NextRequest) {
           success: true,
           initialized: true,
           version: updated.focusBackgroundPreferenceVersion,
+          viewport: targetViewport,
           source: "classic",
           backgroundId: null,
           categorySlug: CANONICAL_CLASSIC_SLUG,
@@ -347,15 +488,32 @@ export async function PATCH(req: NextRequest) {
         );
       }
 
+      const bgViewport = normalizeBackdropViewport(bg.viewport);
+      if (bgViewport !== targetViewport) {
+        return NextResponse.json(
+          {
+            error: `This backdrop can only be equipped on a ${bgViewport} viewport.`,
+          },
+          { status: 400 }
+        );
+      }
+
       // Single-operation atomic write strictly bound to session.userId
       const updated = await prisma.user.update({
         where: { id: session.userId },
-        data: {
-          focusBackgroundSource: "official",
-          selectedFocusBackgroundId: bg.id,
-          selectedCustomBackgroundId: null,
-          focusBackgroundPreferenceVersion: { increment: 1 },
-        },
+        data: isMobileViewport
+          ? {
+              mobileFocusBackgroundSource: "official",
+              selectedMobileFocusBackgroundId: bg.id,
+              selectedMobileCustomBackgroundId: null,
+              focusBackgroundPreferenceVersion: { increment: 1 },
+            }
+          : {
+              focusBackgroundSource: "official",
+              selectedFocusBackgroundId: bg.id,
+              selectedCustomBackgroundId: null,
+              focusBackgroundPreferenceVersion: { increment: 1 },
+            },
         select: {
           focusBackgroundPreferenceVersion: true,
         },
@@ -366,6 +524,7 @@ export async function PATCH(req: NextRequest) {
           success: true,
           initialized: true,
           version: updated.focusBackgroundPreferenceVersion,
+          viewport: targetViewport,
           source: "official",
           backgroundId: bg.id,
           categorySlug: bg.category.slug,
@@ -392,6 +551,16 @@ export async function PATCH(req: NextRequest) {
         );
       }
 
+      const bgViewport = normalizeBackdropViewport(bg.viewport);
+      if (bgViewport !== targetViewport) {
+        return NextResponse.json(
+          {
+            error: `This backdrop can only be equipped on a ${bgViewport} viewport.`,
+          },
+          { status: 400 }
+        );
+      }
+
       // Mint 1-hour signed URL for active session
       const { signedUrl } = await getUserBackgroundSignedUrl(
         session.userId,
@@ -402,12 +571,19 @@ export async function PATCH(req: NextRequest) {
       // Single-operation atomic write strictly bound to session.userId
       const updated = await prisma.user.update({
         where: { id: session.userId },
-        data: {
-          focusBackgroundSource: "custom",
-          selectedFocusBackgroundId: null,
-          selectedCustomBackgroundId: bg.id,
-          focusBackgroundPreferenceVersion: { increment: 1 },
-        },
+        data: isMobileViewport
+          ? {
+              mobileFocusBackgroundSource: "custom",
+              selectedMobileFocusBackgroundId: null,
+              selectedMobileCustomBackgroundId: bg.id,
+              focusBackgroundPreferenceVersion: { increment: 1 },
+            }
+          : {
+              focusBackgroundSource: "custom",
+              selectedFocusBackgroundId: null,
+              selectedCustomBackgroundId: bg.id,
+              focusBackgroundPreferenceVersion: { increment: 1 },
+            },
         select: {
           focusBackgroundPreferenceVersion: true,
         },
@@ -418,6 +594,7 @@ export async function PATCH(req: NextRequest) {
           success: true,
           initialized: true,
           version: updated.focusBackgroundPreferenceVersion,
+          viewport: targetViewport,
           source: "custom",
           backgroundId: bg.id,
           categorySlug: "custom",
@@ -426,6 +603,7 @@ export async function PATCH(req: NextRequest) {
             id: bg.id,
             userId: bg.userId,
             name: bg.name,
+            viewport: bgViewport,
             width: bg.width,
             height: bg.height,
             aspectRatio: bg.aspectRatio,

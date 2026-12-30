@@ -17,7 +17,7 @@ import { requireAdmin } from "@/lib/auth-admin";
 import { detectImageType } from "@/lib/upload-security";
 import {
   extractImageDimensions,
-  validateDesktopBackgroundDimensions,
+  validateBackgroundDimensions,
   MAX_BACKGROUND_BYTES,
 } from "@/lib/image-dimensions";
 import {
@@ -26,7 +26,11 @@ import {
   getBackgroundPublicUrl,
 } from "@/lib/supabase-storage";
 import { rateLimit } from "@/lib/rate-limit";
-import { normalizeTimerPosition } from "@/lib/focus-background-types";
+import {
+  isValidBackdropViewport,
+  normalizeBackdropViewport,
+  normalizeTimerPosition,
+} from "@/lib/focus-background-types";
 
 export async function POST(req: NextRequest) {
   // 1. Authoritative Admin Guard
@@ -56,6 +60,14 @@ export async function POST(req: NextRequest) {
     const focalYStr = formData.get("focalY") as string | null;
     const timerPositionStr = formData.get("timerPosition") as string | null;
     const timerPosition = normalizeTimerPosition(timerPositionStr);
+    const viewportStr = formData.get("viewport") as string | null;
+    if (viewportStr !== null && viewportStr !== "" && !isValidBackdropViewport(viewportStr)) {
+      return NextResponse.json(
+        { error: "Invalid viewport. Must be 'desktop' or 'mobile'." },
+        { status: 400 }
+      );
+    }
+    const viewport = normalizeBackdropViewport(viewportStr);
 
     if (!file || file.size === 0) {
       return NextResponse.json({ error: "Please select an image file to upload." }, { status: 400 });
@@ -104,9 +116,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 5. Desktop Dimension & Aspect Ratio Validation
+    // 5. Desktop or Mobile Dimension & Aspect Ratio Validation
     const parsedDims = extractImageDimensions(buffer);
-    const dimValidation = validateDesktopBackgroundDimensions(parsedDims);
+    const dimValidation = validateBackgroundDimensions(parsedDims, viewport);
     if (!dimValidation.ok) {
       return NextResponse.json({ error: dimValidation.error }, { status: dimValidation.status });
     }
@@ -147,6 +159,7 @@ export async function POST(req: NextRequest) {
           categoryId,
           name,
           storagePath,
+          viewport,
           width,
           height,
           aspectRatio,

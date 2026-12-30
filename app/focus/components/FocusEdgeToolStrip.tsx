@@ -103,6 +103,7 @@ export default function FocusEdgeToolStrip({
               <div
                 data-testid={`edge-dock-strip-${edge}`}
                 data-dock-edge={edge}
+                data-timer-obstacle={`edge-dock-strip-${edge}`}
                 role="region"
                 aria-label={`Docked tools on ${edge} edge`}
                 className={`fixed z-[55] pointer-events-auto flex items-center gap-1.5 bg-bg-abyss/92 backdrop-blur-2xl border-border-subtle shadow-[0_8px_32px_rgba(0,0,0,0.38)] select-none ${getStripContainerClasses(

@@ -18,7 +18,7 @@ export async function openPdf(bytes: Uint8Array, signal?: AbortSignal) {
   const task = pdf.getDocument({
     data: bytes.slice(),
     enableXfa: false,
-    stopAtErrors: true,
+    stopAtErrors: false,
     cMapUrl: "/notes-pdf/6.4.299/cmaps/",
     cMapPacked: true,
     standardFontDataUrl: "/notes-pdf/6.4.299/standard_fonts/",
@@ -90,14 +90,61 @@ export async function inspectPdf(
     await opened.close();
   }
 }
+export interface PdfTextItemLike {
+  str?: string;
+  hasEOL?: boolean;
+  width?: number;
+  transform?: number[];
+}
+
+/** Reassemble PDF.js text items preserving real word spaces without breaking kerned spans inside words. */
+export function extractPdfPageText(items: readonly unknown[]): string {
+  let out = "";
+  let prevRight: number | null = null;
+  let prevY: number | null = null;
+  let prevHeight = 12;
+  let prevHadEol = false;
+  for (const raw of items) {
+    if (!raw || typeof raw !== "object" || !("str" in raw)) continue;
+    const item = raw as PdfTextItemLike;
+    const str = typeof item.str === "string" ? item.str : "";
+    const transform = Array.isArray(item.transform) && item.transform.length >= 6 ? item.transform : null;
+    const x = transform ? transform[4] : null;
+    const y = transform ? transform[5] : null;
+    const height = transform ? Math.max(4, Math.hypot(transform[0], transform[1]) || Math.abs(transform[3]) || 12) : 12;
+    if (out.length > 0 && str.length > 0) {
+      const endsSpace = /\s$/.test(out);
+      const startsSpace = /^\s/.test(str);
+      if (!endsSpace && !startsSpace) {
+        const lineChanged = prevHadEol || (prevY !== null && y !== null && Math.abs(y - prevY) > Math.max(prevHeight, height) * 0.5);
+        const wordGap = prevRight !== null && x !== null && (x - prevRight) > Math.max(prevHeight, height) * 0.18;
+        if (lineChanged || wordGap) out += " ";
+      }
+    }
+    out += str;
+    if (x !== null && typeof item.width === "number" && Number.isFinite(item.width)) {
+      prevRight = x + item.width;
+      prevY = y;
+      prevHeight = height;
+    } else if (str.length > 0) {
+      prevRight = null;
+      prevY = y;
+    }
+    prevHadEol = !!item.hasEOL;
+  }
+  return out.replace(/\s+/g, " ").trim();
+}
+
 export async function searchPdf(
   doc: PDFDocumentProxy,
   query: string,
   signal: AbortSignal,
-  progress?: (page: number, total: number) => void
+  progress?: (page: number, total: number) => void,
+  options?: { cleanup?: boolean }
 ) {
   const needle = query.trim().toLocaleLowerCase(),
-    hits: { sourcePage: number; excerpt: string }[] = [];
+    hits: { sourcePage: number; excerpt: string; matches: number }[] = [];
+  const shouldCleanup = options?.cleanup ?? true;
   let characters = 0,
     limited = false;
   if (!needle) return { hits, limited };
@@ -105,21 +152,31 @@ export async function searchPdf(
     if (signal.aborted) throw signal.reason;
     const page = await doc.getPage(i),
       content = await page.getTextContent(),
-      text = content.items
-        .map((item) => ("str" in item ? item.str : ""))
-        .join(" ");
-    page.cleanup();
+      text = extractPdfPageText(content.items);
+    if (shouldCleanup) page.cleanup();
     characters += text.length;
     if (characters > PDF_LIMITS.searchCharacters) {
       limited = true;
       break;
     }
-    const at = text.toLocaleLowerCase().indexOf(needle);
-    if (at >= 0)
+    const lower = text.toLocaleLowerCase();
+    const first = lower.indexOf(needle);
+    if (first >= 0) {
+      let matches = 0;
+      let cursor = first;
+      while (cursor >= 0) {
+        matches++;
+        cursor = lower.indexOf(needle, cursor + Math.max(1, needle.length));
+      }
+      const start = Math.max(0, first - 35);
+      const end = Math.min(text.length, first + needle.length + 75);
+      const excerpt = `${start > 0 ? "…" : ""}${text.slice(start, end)}${end < text.length ? "…" : ""}`;
       hits.push({
         sourcePage: i - 1,
-        excerpt: text.slice(Math.max(0, at - 35), at + needle.length + 75),
+        excerpt,
+        matches,
       });
+    }
     progress?.(i, doc.numPages);
     await new Promise((r) => setTimeout(r, 0));
   }

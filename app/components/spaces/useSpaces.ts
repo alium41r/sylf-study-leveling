@@ -13,6 +13,8 @@ import {
   type SpaceId,
   type SpacesMemory,
 } from "@/lib/spaces-navigation";
+import { simpleDestinationsFor } from "@/lib/super-simple";
+import { useSuperSimple } from "@/app/components/super-simple";
 
 function readMemory(key: string): SpacesMemory {
   try {
@@ -36,6 +38,7 @@ function writeMemory(key: string, memory: SpacesMemory) {
  */
 export function useSpaces({ userId, isAdmin = false, resources = false }: { userId: string | number | null | undefined; isAdmin?: boolean; resources?: boolean }) {
   const pathname = usePathname();
+  const { simple } = useSuperSimple();
   const key = spacesMemoryKey(userId);
   const [memory, setMemory] = useState<SpacesMemory>({});
 
@@ -47,7 +50,15 @@ export function useSpaces({ userId, isAdmin = false, resources = false }: { user
     setMemory(next);
   }, [key, pathname]);
 
-  const hrefFor = useCallback((space: SpaceId) => hrefForSpace(space, memory, { isAdmin, resources }), [memory, isAdmin, resources]);
+  const hrefFor = useCallback(
+    (space: SpaceId) =>
+      hrefForSpace(space, memory, {
+        isAdmin,
+        resources,
+        allowedDestinations: simple ? simpleDestinationsFor(space, { isAdmin, resources }) : undefined,
+      }),
+    [memory, isAdmin, resources, simple]
+  );
 
   return {
     pathname,

@@ -8,7 +8,7 @@ import { SylvieIcon } from "../icons";
 import Companion from "../landing/companion/Companion";
 import { MOTION_SPRING, MOTION_TWEEN } from "@/lib/motion";
 import type { PagePresence } from "./page-presence";
-import type { QuotaInfo } from "../AiPlannerModal";
+import type { QuotaInfo } from "./quota-types";
 import styles from "./SystemFab.module.css";
 
 interface SystemFabProps {

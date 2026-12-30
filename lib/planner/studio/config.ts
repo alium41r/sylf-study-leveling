@@ -8,9 +8,8 @@ export const STUDIO_CONTRACT = "1";
 
 export function studioEnabled(): boolean {
   const flag = (process.env.SYLF_PLANNING_STUDIO ?? "").trim().toLowerCase();
-  if (flag === "on" || flag === "true" || flag === "1") return true;
   if (flag === "off" || flag === "false" || flag === "0") return false;
-  return process.env.NODE_ENV !== "production";
+  return true;
 }
 
 export function studioAiAvailable(): boolean {

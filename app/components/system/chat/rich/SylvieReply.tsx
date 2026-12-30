@@ -97,7 +97,14 @@ export const SylvieReply = memo(function SylvieReply({ content, live, compact, b
   const shownSteps = steps ?? read.steps;
   const shownQuestion = question !== undefined ? question : read.question;
   const shownSources = sources ?? read.sources;
-  const parts = useMemo(() => splitCards(read.content, { live }), [read.content, live]);
+  const duplicateQuestionBody =
+    !live &&
+    Boolean(shownQuestion) &&
+    read.content.trim().toLowerCase() === shownQuestion!.text.trim().toLowerCase();
+  const parts = useMemo(
+    () => (duplicateQuestionBody ? { segments: [] } : splitCards(read.content, { live })),
+    [duplicateQuestionBody, read.content, live]
+  );
   return <div className={styles.reply}>
     <StepList steps={shownSteps} live={live} onRetry={busy ? undefined : onRetryStep} />
     {parts.segments.map((segment, index) => segment.kind === "text"

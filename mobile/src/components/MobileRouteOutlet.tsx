@@ -49,7 +49,7 @@ const SystemScreen = React.lazy(() =>
 
 const GoalsScreen = React.lazy(() => import("@/app/goals/components/GoalsScreen"));
 
-const StudentPlannerScreen = React.lazy(() => import("@/app/components/planner/student/StudentPlannerScreen"));
+const StudioPlannerScreen = React.lazy(() => import("@/app/components/planner/studio/StudioPlannerScreen"));
 const QuestsScreen = React.lazy(() => import("@/app/quests/components/QuestsScreen"));
 
 const NotesScreen = React.lazy(() => import("@/app/notes/components/NotesScreen"));
@@ -181,7 +181,7 @@ const MIGRATED_EXACT_ROUTES: Record<string, () => React.ReactNode> = {
   "/timer": () => <TimerScreen />,
   "/social": () => <SocialScreen />,
   "/system": () => <SystemScreen />,
-  "/planner": () => <StudentPlannerScreen />,
+  "/planner": () => <StudioPlannerScreen />,
   "/goals": () => <GoalsScreen />,
   "/quests": () => <QuestsScreen />,
   "/calendar": () => <CalendarScreen />,
@@ -335,7 +335,7 @@ export function MobileRouteOutlet() {
   }
 
   const plannerId=pathname.match(/^\/planner\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i)?.[1];
-  if(plannerId)return <Suspense fallback={<RouteLoadingSpinner/>}><StudentPlannerScreen initialPlanId={plannerId}/></Suspense>;
+  if(plannerId)return <Suspense fallback={<RouteLoadingSpinner/>}><StudioPlannerScreen initialPlanKey={plannerId}/></Suspense>;
 
   const resourceDocumentId = /^\/resources\/read\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/.exec(pathname)?.[1];
   if (resourceDocumentId) {

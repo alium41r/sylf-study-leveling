@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { NotesLibrary, NoteSummary } from "@/lib/notes/library";
+import type { PdfSource } from "@/app/components/pdf-reader/pdf-engine";
 import { InkScene } from "@/lib/notes/reader";
 import {
   PdfMarkup,
@@ -13,23 +14,28 @@ import { PdfDocumentPool } from "@/lib/notes/pdf-reader";
 import { textAnnotationImage } from "@/lib/notes/pdf-export";
 import s from "../Ink.module.css";
 let queue = Promise.resolve();
-/** Serialized, visible-only source/history previews. No editor, autosave or stored bitmap. */
+/** Serialized, visible-only source/history previews. Reuses an already-open PdfSource when supplied. */
 export default function PdfThumbnail({
   library,
   note,
   pageId,
   size = 96,
   pool: suppliedPool,
+  source: suppliedSource,
 }: {
   library: NotesLibrary;
   note: NoteSummary;
   pageId: string;
   size?: number;
   pool?: PdfDocumentPool;
+  source?: PdfSource | null;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null),
     [visible, setVisible] = useState(false),
     [failed, setFailed] = useState(false);
+  const pageInfo = note.view.descriptor.pages.find((p) => p.pageId === pageId);
+  const pageDims = pageInfo ? displayedPageSize(pageInfo) : { width: 800, height: 1100 };
+  const aspectHeight = Math.max(48, Math.round((size * pageDims.height) / Math.max(1, pageDims.width)));
   useEffect(() => {
     const observer = new IntersectionObserver(
       ([e]) => setVisible(e.isIntersecting),
@@ -47,7 +53,7 @@ export default function PdfThumbnail({
       if (cancelled || library.session.signal.aborted) return;
       const page = note.view.descriptor.pages.find((p) => p.pageId === pageId),
         stream = note.view.descriptor.streams.find(
-          (s) => s.streamId === page?.streamId
+          (st) => st.streamId === page?.streamId
         );
       if (!page || !stream) return;
       const loaded = await library.repository.loadStream(
@@ -55,10 +61,11 @@ export default function PdfThumbnail({
           stream.streamId,
           stream.epoch,
           note.view.heads
-        ),
-        pool =
-          suppliedPool ||
-          new PdfDocumentPool(library, note.view.descriptor.assets);
+        );
+      const pool =
+        suppliedSource
+          ? null
+          : suppliedPool || new PdfDocumentPool(library, note.view.descriptor.assets);
       let ink: InkScene | undefined,
         markup: PdfMarkup | undefined,
         release: (() => void) | undefined;
@@ -71,27 +78,38 @@ export default function PdfThumbnail({
         });
         markup = new PdfMarkup(loaded.doc, () => false);
         const displayed = displayedPageSize(page),
-          scale = size / displayed.width;
-        node.width = Math.ceil(size);
-        node.height = Math.ceil(displayed.height * scale);
+          dpr = typeof window === "undefined" ? 1 : Math.min(2, window.devicePixelRatio || 1),
+          cssHeight = (size * displayed.height) / Math.max(1, displayed.width),
+          scale = (size * dpr) / Math.max(1, displayed.width);
+        node.width = Math.max(1, Math.ceil(size * dpr));
+        node.height = Math.max(1, Math.ceil(cssHeight * dpr));
         node.style.width = `${size}px`;
-        node.style.height = `${displayed.height * scale}px`;
-        const ctx = node.getContext("2d")!;
+        node.style.height = `${cssHeight}px`;
+        const ctx = node.getContext("2d");
+        if (!ctx) return;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.fillStyle = "white";
         ctx.fillRect(0, 0, node.width, node.height);
         if (page.originalAssetId) {
-          const lease = await pool.acquire(page.originalAssetId);
-          release = lease.release;
-          const source = await lease.doc.getPage(page.sourcePage! + 1);
-          if (cancelled) return;
-          await source.render({
-            canvas: node,
-            canvasContext: ctx,
-            viewport: source.getViewport({
-              scale,
-              rotation: (source.rotate + pdfRotation(page)) % 360,
-            }),
-          }).promise;
+          const renderPdf = async (doc: import("pdfjs-dist").PDFDocumentProxy) => {
+            const pdfPage = await doc.getPage((page.sourcePage ?? 0) + 1);
+            if (cancelled) return;
+            await pdfPage.render({
+              canvas: node,
+              viewport: pdfPage.getViewport({
+                scale,
+                rotation: (pdfPage.rotate + pdfRotation(page)) % 360,
+              }),
+              background: "#ffffff",
+            } as Parameters<typeof pdfPage.render>[0]).promise;
+          };
+          if (suppliedSource) {
+            await suppliedSource.withDocument(renderPdf);
+          } else if (pool) {
+            const lease = await pool.acquire(page.originalAssetId);
+            release = lease.release;
+            await renderPdf(lease.doc);
+          }
         }
         if (cancelled) return;
         const m = pageRotationMatrix(
@@ -135,22 +153,30 @@ export default function PdfThumbnail({
               ctx.lineTo((r.x + r.width) * scale, y * scale);
               ctx.stroke();
             } else {
-              const bytes = await textAnnotationImage(mark),
-                bitmap = await createImageBitmap(
-                  new Blob([bytes.slice().buffer], { type: "image/png" })
+              try {
+                const bytes = await textAnnotationImage(mark),
+                  bitmap = await createImageBitmap(
+                    new Blob([bytes.slice().buffer], { type: "image/png" })
+                  );
+                if (cancelled) {
+                  bitmap.close();
+                  return;
+                }
+                ctx.drawImage(
+                  bitmap,
+                  r.x * scale,
+                  r.y * scale,
+                  r.width * scale,
+                  r.height * scale
                 );
-              if (cancelled) {
                 bitmap.close();
-                return;
+              } catch {
+                // Draw a fallback tint block so one overflowing text box never breaks the whole thumbnail.
+                if (mark.kind === "comment") {
+                  ctx.fillStyle = "#fff1b8";
+                  ctx.fillRect(r.x * scale, r.y * scale, r.width * scale, r.height * scale);
+                }
               }
-              ctx.drawImage(
-                bitmap,
-                r.x * scale,
-                r.y * scale,
-                r.width * scale,
-                r.height * scale
-              );
-              bitmap.close();
             }
           }
         }
@@ -158,7 +184,7 @@ export default function PdfThumbnail({
         setFailed(false);
       } finally {
         release?.();
-        if (!suppliedPool) pool.close();
+        if (!suppliedPool && pool) pool.close();
         ink?.close();
         markup?.close();
         loaded.doc.destroy();
@@ -169,20 +195,23 @@ export default function PdfThumbnail({
     });
     return () => {
       cancelled = true;
-      node.width = node.height = 1;
     };
     // Exact retained heads select source; preview state is disposable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [library, note.id, pageId, heads, visible, size, suppliedPool]);
+  }, [library, note.id, pageId, heads, visible, size, suppliedPool, suppliedSource]);
+  useEffect(() => () => {
+    const node = canvas.current;
+    if (node) { node.width = 0; node.height = 0; }
+  }, []);
   return (
     <span
       className={s.thumbnail}
-      style={size !== 96 ? { width: size, height: size * 1.375 } : undefined}
+      style={{ width: size, height: aspectHeight }}
     >
       <canvas
         ref={canvas}
         width={size}
-        height={size * 1.375}
+        height={aspectHeight}
         aria-hidden="true"
       />
       {failed && <small>Preview unavailable</small>}

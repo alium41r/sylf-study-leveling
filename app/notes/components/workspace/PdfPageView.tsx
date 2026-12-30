@@ -35,8 +35,9 @@ export interface PdfPageViewProps {
   tool: InkToolState;
   selection: string[];
   onSelection(pageId: string, ids: string[]): void;
-  onTextSelection(selection: PdfSelection): void;
+  onTextSelection(selection: PdfSelection | null): void;
   onPlace(pageId: string, point: Point, mark?: PdfMark): void;
+  onSelectMark?(pageId: string, mark: PdfMark | null): void;
   onPan(dx: number, dy: number): void;
   onPanEnd(): void;
   onPagePinch(phase: "start" | "move" | "end", scale: number, x: number, y: number): void;
@@ -75,7 +76,7 @@ export function planeSlice(cut: { x: number; y: number; width: number; height: n
   return { x: Math.floor(x0), y: Math.floor(y0), width: Math.max(0, Math.ceil(x1 - x0)), height: Math.max(0, Math.ceil(y1 - y0)) };
 }
 
-function TextLayer({ source, index, scale, onSelect }: { source: PdfSource; index: number; scale: number; onSelect(element: HTMLDivElement): void }) {
+function TextLayer({ source, index, scale, onSelect, onClickPoint }: { source: PdfSource; index: number; scale: number; onSelect(element: HTMLDivElement): void; onClickPoint(clientX: number, clientY: number): void }) {
   const layer = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = layer.current;
@@ -85,7 +86,30 @@ function TextLayer({ source, index, scale, onSelect }: { source: PdfSource; inde
     const timer = setTimeout(() => { void source.textLayer(index, el, scale).then((done) => { if (live) stop = done; else done(); }, () => undefined); }, 160);
     return () => { live = false; clearTimeout(timer); stop?.(); el.replaceChildren(); };
   }, [source, index, scale]);
-  return <div ref={layer} className={`${s.textLayer} textLayer`} onPointerUp={() => layer.current && onSelect(layer.current)} aria-label="Selectable PDF text" />;
+  return (
+    <div
+      ref={layer}
+      className={`${s.textLayer} textLayer`}
+      onPointerUp={(event) => {
+        if (layer.current) onSelect(layer.current);
+        const sel = window.getSelection();
+        if (!sel || sel.isCollapsed) onClickPoint(event.clientX, event.clientY);
+      }}
+      aria-label="Selectable PDF text"
+    />
+  );
+}
+
+function hitMark(marks: readonly PdfMark[], point: Point): PdfMark | null {
+  // Check most recent marks first (topmost visual order).
+  for (let i = marks.length - 1; i >= 0; i--) {
+    const mark = marks[i];
+    const pad = mark.kind === "underline" || mark.kind === "strikeout" ? 4 : 1;
+    if (mark.rects.some((r) => point.x >= r.x - pad && point.x <= r.x + r.width + pad && point.y >= r.y - pad && point.y <= r.y + r.height + pad)) {
+      return mark;
+    }
+  }
+  return null;
 }
 
 function PdfPageView(p: PdfPageViewProps) {
@@ -97,15 +121,19 @@ function PdfPageView(p: PdfPageViewProps) {
   const cut = planeSlice(p.cut, page, rotation, scale);
   const camera = { x: cut.x / scale, y: cut.y / scale, zoom: scale };
   const toPage = (clientX: number, clientY: number): Point => {
-    const r = outer.current!.getBoundingClientRect();
-    const sx = r.width ? row.width / r.width : 1, sy = r.height ? row.height / r.height : 1;
-    return transformPoint(inverseMatrix(matrix), (clientX - r.left) * sx / scale, (clientY - r.top) * sy / scale);
+    const box = outer.current?.getBoundingClientRect();
+    if (!box) return { x: 0, y: 0 };
+    const sx = box.width ? row.width / box.width : 1, sy = box.height ? row.height / box.height : 1;
+    return transformPoint(inverseMatrix(matrix), (clientX - box.left) * sx / scale, (clientY - box.top) * sy / scale);
   };
   const inking = p.pdfTool === "ink";
   const placing = p.pdfTool === "text" || p.pdfTool === "comment";
   const select = (layer: HTMLDivElement) => {
     const selection = window.getSelection();
-    if (!selection || selection.isCollapsed || !layer.contains(selection.anchorNode) || !layer.contains(selection.focusNode)) return;
+    if (!selection || selection.isCollapsed || !layer.contains(selection.anchorNode) || !layer.contains(selection.focusNode)) {
+      p.onTextSelection(null);
+      return;
+    }
     const rects: PdfRect[] = [];
     for (const box of selection.getRangeAt(0).getClientRects()) {
       if (box.width < 1 || box.height < 1) continue;
@@ -114,7 +142,18 @@ function PdfPageView(p: PdfPageViewProps) {
       rects.push({ x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) });
       if (rects.length >= 500) break;
     }
-    if (rects.length) p.onTextSelection({ rects, quote: selection.toString().slice(0, 2000), pageId: page.pageId });
+    p.onTextSelection(rects.length ? { rects, quote: selection.toString().slice(0, 2000), pageId: page.pageId } : null);
+  };
+  const clickReadPoint = (clientX: number, clientY: number) => {
+    const pt = toPage(clientX, clientY);
+    const hit = hitMark(marks, pt);
+    if (!hit) { p.onSelectMark?.(page.pageId, null); return; }
+    if (hit.kind === "text" || hit.kind === "comment") {
+      p.onSelectMark?.(page.pageId, null);
+      p.onPlace(page.pageId, { x: hit.rects[0].x, y: hit.rects[0].y }, hit);
+    } else {
+      p.onSelectMark?.(page.pageId, hit);
+    }
   };
   return (
     <div
@@ -128,9 +167,10 @@ function PdfPageView(p: PdfPageViewProps) {
     >
       <div className={s.rotated} style={{ width: page.width * scale, height: page.height * scale, transform: rotation ? `matrix(${matrix[0]},${matrix[1]},${matrix[2]},${matrix[3]},${matrix[4] * scale},${matrix[5] * scale})` : undefined }}>
         {page.originalAssetId && p.source ? <PdfPage source={p.source} index={page.sourcePage ?? 0} width={page.width * scale} height={page.height * scale} /> : null}
-        {p.current && p.pdfTool === "read" && page.originalAssetId && p.source ? <TextLayer source={p.source} index={page.sourcePage ?? 0} scale={scale} onSelect={select} /> : null}
         <div
           className={s.markLayer}
+          data-inking={inking || undefined}
+          data-placing={placing || undefined}
           style={{ width: page.width, height: page.height, transform: `scale(${scale})`, pointerEvents: placing ? "auto" : "none" }}
           onClick={(event) => { if (placing) p.onPlace(page.pageId, toPage(event.clientX, event.clientY)); }}
         >
@@ -140,7 +180,11 @@ function PdfPageView(p: PdfPageViewProps) {
               className={s.mark}
               data-kind={m.kind}
               style={{ left: r.x, top: r.y, width: r.width, height: r.height, color: m.color, fontSize: m.size, background: m.kind === "highlight" ? m.color + "48" : undefined, borderColor: m.color }}
-              onClick={(event) => { if (m.kind === "text" || m.kind === "comment") { event.stopPropagation(); p.onPlace(page.pageId, { x: r.x, y: r.y }, m); } }}
+              onClick={(event) => {
+                if (inking) return;
+                if (m.kind === "text" || m.kind === "comment") { event.stopPropagation(); p.onPlace(page.pageId, { x: r.x, y: r.y }, m); }
+                else if (placing) { event.stopPropagation(); p.onSelectMark?.(page.pageId, m); }
+              }}
               role={m.kind === "text" || m.kind === "comment" ? "note" : undefined}
               aria-label={m.kind === "comment" ? `Comment: ${m.text}` : undefined}
             >
@@ -148,8 +192,11 @@ function PdfPageView(p: PdfPageViewProps) {
             </div>
           )))}
         </div>
+        {p.current && p.pdfTool === "read" && page.originalAssetId && p.source ? (
+          <TextLayer source={p.source} index={page.sourcePage ?? 0} scale={scale} onSelect={select} onClickPoint={clickReadPoint} />
+        ) : null}
         {open && cut.width && cut.height ? (
-          <div className={s.slice} style={{ left: cut.x, top: cut.y, pointerEvents: inking ? "auto" : "none" }} data-ink-layer>
+          <div className={`${s.slice} ${s.inkSlice}`} style={{ left: cut.x, top: cut.y, pointerEvents: inking ? "auto" : "none" }} data-ink-layer>
             <InkCanvas
               scene={open.scene}
               camera={camera}

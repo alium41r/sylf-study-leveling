@@ -67,16 +67,24 @@ describe("useTimerLeadership (T3 regression)", () => {
     });
   });
 
-  it("acquires the lock and becomes primary on mount", async () => {
+  it("acquires the lock and becomes primary on mount without flashing mirror state", async () => {
     const { result } = renderHook(() => useTimerLeadership(CACHE_KEY));
+    expect(result.current.isMirror).toBe(false);
     await waitFor(() => expect(result.current.isPrimary).toBe(true));
+    expect(result.current.isMirror).toBe(false);
     expect(fake.isHeld(LOCK_NAME)).toBe(true);
   });
 
-  it("becomes a mirror when another tab holds the lock", async () => {
+  it("becomes a mirror only after retries confirm another tab holds the lock", async () => {
+    vi.useFakeTimers();
     fake.prehold(LOCK_NAME);
     const { result } = renderHook(() => useTimerLeadership(CACHE_KEY));
-    await waitFor(() => expect(result.current.isPrimary).toBe(false));
+    expect(result.current.isMirror).toBe(false);
+    await act(async () => {
+      vi.advanceTimersByTime(800);
+    });
+    expect(result.current.isPrimary).toBe(false);
+    expect(result.current.isMirror).toBe(true);
     expect(fake.isHeld(LOCK_NAME)).toBe(true); // still held by the other tab
   });
 

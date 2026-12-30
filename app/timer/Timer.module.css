@@ -351,10 +351,16 @@
   transition: border-color 180ms ease, box-shadow 180ms ease;
 }
 
-.itemCard:hover {
-  z-index: 2;
+.itemCard:hover,
+.itemCard:focus-within {
+  z-index: 20;
   border-color: var(--line);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25), 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+
+:global(html:is([data-surface-polarity="light"], [data-mode="light"]:not([data-surface-polarity="dark"]))) .itemCard:hover,
+:global(html:is([data-surface-polarity="light"], [data-mode="light"]:not([data-surface-polarity="dark"]))) .itemCard:focus-within {
+  box-shadow: var(--aloft-shadow-raised, 0 4px 14px rgba(15, 23, 42, 0.08));
 }
 
 .itemCardOpenMenu,
@@ -409,7 +415,6 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-  overflow: hidden;
   flex: 1;
 }
 
@@ -494,35 +499,39 @@
   color: var(--quiet);
 }
 
-/* ─── Glassmorphism Tooltip for Quest Title ─────────────────── */
+/* ─── Floating Tooltip for Truncated Quest Title ────────────── */
 .tooltipWrapper {
   position: relative;
   min-width: 0;
-  display: inline-block;
+  display: block;
   max-width: 100%;
 }
 
 .tooltipPopup {
   position: absolute;
   left: 0;
-  top: 100%;
-  margin-top: 6px;
+  bottom: calc(100% + 8px);
   display: none;
   z-index: 60;
-  background: rgba(14, 21, 34, 0.96);
-  border: 1px solid var(--subtle-line);
+  background: var(--aloft-float, var(--surface));
+  border: 1px solid var(--aloft-border-color, var(--line));
   border-radius: var(--aloft-radius-sm);
-  padding: 8px 12px;
+  padding: 6px 10px;
+  font-family: var(--aloft-font-interface);
   font-size: 12px;
-  color: var(--ink);
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--aloft-ink, var(--ink));
+  box-shadow: var(--aloft-shadow-float, 0 8px 24px rgba(15, 23, 42, 0.16));
   white-space: normal;
-  min-width: 180px;
-  max-width: 300px;
+  overflow-wrap: anywhere;
+  width: max-content;
+  max-width: min(300px, 70vw);
   pointer-events: none;
 }
 
-.tooltipWrapper:hover .tooltipPopup {
+.tooltipWrapper[data-truncated="true"]:hover .tooltipPopup,
+.tooltipWrapper[data-truncated="true"]:focus-within .tooltipPopup {
   display: block;
 }
 

@@ -61,10 +61,16 @@ describe("student workspace contracts and unpaid boundaries", () => {
   it("maps Sunday-based account rest days to the exact Monday-based Planner day", () => {
     expect(plannerRestDays([5, 0])).toEqual([4, 6]);
   });
-  it("requires both explicit preview and durable activation, without production defaults", () => {
-    expect(studentWorkspaceEnabled({})).toBe(false);
+  it("enables the student planner workspace by default while allowing explicit opt-out", () => {
+    expect(studentWorkspaceEnabled({})).toBe(true);
     expect(
-      studentWorkspaceEnabled({ PLANNER_V2_DURABLE_CORE_ENABLED: "true" })
+      studentWorkspaceEnabled({ PLANNER_V2_DURABLE_CORE_ENABLED: "false" })
+    ).toBe(false);
+    expect(
+      studentWorkspaceEnabled({
+        PLANNER_V2_DURABLE_CORE_ENABLED: "true",
+        PLANNER_V2_STUDENT_WORKSPACE_ENABLED: "false",
+      })
     ).toBe(false);
     expect(
       studentWorkspaceEnabled({

@@ -1,6 +1,6 @@
 import "server-only";
 import { detectImageType, MAX_UPLOAD_BYTES, validateUpload } from "@/lib/upload-security";
-import type { ImportErrorCode } from "../research/contracts";
+import type { ImportErrorCode } from "./types";
 
 /**
  * Gate every planner-intake upload before it is stored or extracted.

@@ -171,6 +171,132 @@ describe("durable timer journal", () => {
     expect(JSON.parse(String(request.mock.calls[0][1]?.body))).toMatchObject({ action: "leave", joinedAt: t0, endedAt: t1, expectedOwnerId: 7 });
     expect(restarted.status().pending).toBe(0); expect(restarted.journal(meta.clientKey)).toMatchObject({ settled: true, endedFocusSeconds: 301 }); restarted.stop();
   });
+  it("settles existing END journals before creating new sessions so switching subjects does not conflict", async () => {
+    const store = storage();
+    let openSubject: number | null = 1;
+    const order: string[] = [];
+    const request = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        order.push(`POST:${body.subjectId}`);
+        if (openSubject !== null && openSubject !== body.subjectId) {
+          return result({ error: "PROTECTED_EXECUTION", detail: { code: "PROTECTED_EXECUTION", message: "Resume or end the existing timer before starting another subject." } }, 409);
+        }
+        openSubject = body.subjectId;
+        return result({ id: 22 });
+      }
+      if (init?.method === "PATCH") {
+        const body = JSON.parse(String(init.body));
+        order.push(`PATCH:${body.id}`);
+        if (body.final) openSubject = null;
+        return result({ durationSeconds: body.durationSeconds, breakSeconds: 0 });
+      }
+      return result({ id: 12, durationSeconds: 60, breakSeconds: 0 });
+    });
+    const sync = new TimerSync(7, store, request, noLock);
+    // Uncreated newer subject appears earlier by startedAt, while existing session END is also pending.
+    sync.create({ ownerId: 7, clientKey: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", startedAt: t0, subjectId: 2 });
+    sync.finish("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", 45, 0, false, t1);
+    sync.create({ ownerId: 7, clientKey: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", startedAt: t1, subjectId: 1, sessionId: 12 });
+    sync.finish("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", 120, 0, false, t2);
+    sync.start(); await sync.drain();
+    expect(order).toEqual(["PATCH:12", "POST:2", "PATCH:22"]);
+    expect(sync.status()).toEqual({ pending: 0, error: null });
+    sync.stop();
+  });
+  it("discards permanently rejected 404/400 and trivial 409 PROTECTED_EXECUTION journals instead of looping forever", async () => {
+    const store = storage();
+    const request = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        return result({ error: "PROTECTED_EXECUTION", detail: { code: "PROTECTED_EXECUTION", message: "Resume or end the existing timer before starting another subject." } }, 409);
+      }
+      if (String(url).includes("id=999")) {
+        return result({ error: "REFERENCE_NOT_OWNED", detail: { code: "REFERENCE_NOT_OWNED", message: "This timer is unavailable." } }, 404);
+      }
+      return result({ id: 12, durationSeconds: 100, breakSeconds: 0 });
+    });
+    const sync = new TimerSync(7, store, request, noLock);
+    // Dead 404 session
+    sync.create({ ownerId: 7, clientKey: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", startedAt: t0, sessionId: 999 });
+    sync.finish("cccccccc-cccc-4ccc-8ccc-cccccccccccc", 60, 0, false, t1);
+    // Trivial <15s uncreated session blocked by 409 PROTECTED_EXECUTION
+    sync.create({ ownerId: 7, clientKey: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", startedAt: t1, subjectId: 2 });
+    sync.finish("dddddddd-dddd-4ddd-8ddd-dddddddddddd", 5, 0, false, t2);
+    sync.start(); await sync.drain();
+    expect(sync.status()).toEqual({ pending: 0, error: null });
+    sync.stop();
+  });
+  it("never silently discards a quest completion or real study session (>=15s, even >6h old) on 409 PROTECTED_EXECUTION", async () => {
+    const store = storage();
+    let blocked = true;
+    let questCompleted = false;
+    const request = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        if (blocked) {
+          return result({ error: "PROTECTED_EXECUTION", detail: { code: "PROTECTED_EXECUTION", message: "Resume or end the existing timer before starting another subject." } }, 409);
+        }
+        const body = JSON.parse(String(init.body));
+        return result({ id: body.questId ? 31 : 32 });
+      }
+      if (String(url).includes("/api/quests/")) {
+        if (init?.method === "PATCH") { questCompleted = true; return result({ status: "COMPLETED" }); }
+        return result({ status: "ACTIVE", executionVersion: 0 });
+      }
+      if (init?.method === "PATCH") {
+        const body = JSON.parse(String(init.body));
+        return result({ durationSeconds: body.durationSeconds, breakSeconds: 0 });
+      }
+      return result({ id: 31, durationSeconds: 0, breakSeconds: 0 });
+    });
+    const sync = new TimerSync(7, store, request, noLock);
+    // Short (<15s) session with explicit quest completion must NOT be dropped.
+    sync.create({ ownerId: 7, clientKey: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", startedAt: t0, questId: 2720 });
+    sync.finish("eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", 8, 0, true, t1);
+    // Real (>=15s) study session from >6 hours ago must NOT be dropped.
+    const eightHoursAgo = new Date(Date.now() - 8 * 3_600_000).toISOString();
+    sync.create({ ownerId: 7, clientKey: "ffffffff-ffff-4fff-8fff-ffffffffffff", startedAt: eightHoursAgo, subjectId: 50 });
+    sync.finish("ffffffff-ffff-4fff-8fff-ffffffffffff", 1800, 0, false, new Date(Date.now() - 7.5 * 3_600_000).toISOString());
+
+    sync.start(); await sync.drain();
+    expect(sync.status()).toMatchObject({ pending: 3, errorCode: "PROTECTED_EXECUTION" });
+
+    // Once the blocking session ends, waking TimerSync delivers both sessions and completes the quest.
+    blocked = false;
+    await sync.drain(true);
+    expect(questCompleted).toBe(true);
+    expect(sync.status()).toEqual({ pending: 0, error: null });
+    sync.stop();
+  });
+  it("re-drains immediately when wake() is called while an earlier drain is in flight", async () => {
+    const store = storage();
+    let releaseFirst!: (response: Response) => void;
+    let enteredFirst!: () => void;
+    const firstEntered = new Promise<void>(resolve => { enteredFirst = resolve; });
+    const finals: boolean[] = [];
+    const request = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method !== "PATCH") return result({ id: 12 });
+      const body = JSON.parse(String(init.body));
+      finals.push(Boolean(body.final));
+      if (!body.final) {
+        enteredFirst();
+        return new Promise<Response>(resolve => { releaseFirst = resolve; });
+      }
+      return result({ durationSeconds: body.durationSeconds, breakSeconds: 0 });
+    });
+    const sync = new TimerSync(7, store, request, noLock);
+    sync.create({ ...meta, sessionId: 12 });
+    sync.enqueue(meta.clientKey, "PROGRESS", 120, 0, t1);
+    sync.start();
+    await firstEntered;
+    sync.finish(meta.clientKey, 200, 0, false, t2);
+    sync.wake();
+    releaseFirst(result({ durationSeconds: 120, breakSeconds: 0 }));
+    await vi.waitFor(() => {
+      expect(sync.status()).toEqual({ pending: 0, error: null });
+    });
+    expect(finals).toEqual([false, true]);
+    sync.stop();
+  });
 });
 
 it("uses server receipt protection when an exposed Web Locks API denies acquisition", async () => {

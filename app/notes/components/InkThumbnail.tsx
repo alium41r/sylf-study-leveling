@@ -22,6 +22,14 @@ export default function InkThumbnail({
   const canvas = useRef<HTMLCanvasElement>(null),
     [visible, setVisible] = useState(false),
     [failed, setFailed] = useState(false);
+  const pageInfo = note.view.descriptor.pages.find((p) => p.pageId === pageId);
+  const styleInfo = readNoteStyle(
+    pageInfo?.extensions.noteStyle || note.view.descriptor.extensions.noteStyle
+  );
+  const previewHeight = pageInfo ? Math.min(pageInfo.height, styleInfo.height) : styleInfo.height;
+  const aspectHeight = pageInfo
+    ? Math.max(48, Math.round((size * previewHeight) / Math.max(1, pageInfo.width)))
+    : Math.round(size * 1.375);
   useEffect(() => {
     const node = canvas.current;
     if (!node) return;
@@ -41,12 +49,15 @@ export default function InkThumbnail({
       if (cancelled || library.session.signal.aborted) return;
       const page = note.view.descriptor.pages.find((p) => p.pageId === pageId);
       if (!page) return;
-      const style = readNoteStyle(page.extensions.noteStyle);
+      const style = readNoteStyle(
+        page.extensions.noteStyle || note.view.descriptor.extensions.noteStyle
+      );
       const height = Math.min(page.height, style.height);
-      node.width = size * 2;
-      node.height = Math.ceil((size * height) / page.width) * 2;
+      const cssHeight = (size * height) / Math.max(1, page.width);
+      node.width = Math.max(1, Math.ceil(size * 2));
+      node.height = Math.max(1, Math.ceil(cssHeight * 2));
       node.style.width = `${size}px`;
-      node.style.height = `${(size * height) / page.width}px`;
+      node.style.height = `${cssHeight}px`;
       await renderNotesPagePreview(
         library.repository,
         note.id,
@@ -61,17 +72,20 @@ export default function InkThumbnail({
     });
     return () => {
       cancelled = true;
-      node.width = node.height = 1;
     };
     // Immutable heads invalidate the derived bitmap; metadata references alone do not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [library, note.id, pageId, heads, visible, size]);
+  useEffect(() => () => {
+    const node = canvas.current;
+    if (node) { node.width = 0; node.height = 0; }
+  }, []);
   return (
     <span
       className={s.thumbnail}
-      style={size !== 96 ? { width: size, height: size * 1.375 } : undefined}
+      style={{ width: size, height: aspectHeight }}
     >
-      <canvas ref={canvas} width={96} height={132} aria-hidden="true" />
+      <canvas ref={canvas} width={size} height={aspectHeight} aria-hidden="true" />
       {preview && failed && <p className={s.thumbnailText}>{preview}</p>}
       {failed && <small>Preview unavailable</small>}
     </span>

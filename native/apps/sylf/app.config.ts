@@ -16,6 +16,7 @@ const config: ExpoConfig = {
   version: "0.1.0",
   scheme: "sylf-native",
   orientation: "default",
+  icon: "./assets/icon.png",
   userInterfaceStyle: "automatic",
   // The secure store plugin keeps its values out of Android's Auto Backup, and asks for no biometric permission: nothing here uses one.
   // Audio keeps playing with the screen off, and asks for no microphone: nothing here records. Notifications are local only, for a phase ending.
@@ -33,6 +34,8 @@ const config: ExpoConfig = {
   },
   android: {
     package: process.env.SYLF_ANDROID_PACKAGE?.trim() || "app.sylf.client",
+    // Wider art than the iOS icon: launchers crop the outer third, often to a circle.
+    adaptiveIcon: { foregroundImage: "./assets/adaptive-foreground.png", backgroundImage: "./assets/adaptive-background.png" },
   },
   web: {
     bundler: "metro",

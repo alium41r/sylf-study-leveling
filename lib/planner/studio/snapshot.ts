@@ -110,7 +110,7 @@ export function horizonFor(base: number, today: string, models: WorkModel[], unt
 export async function compileContext(userId: number, now = new Date(), options: { until?: string | null } = {}): Promise<CompiledContext> {
   // Parallelize header queries (user, planningSpace, open proposal) into 1 wave
   const [user, existingSpace, pending] = await Promise.all([
-    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { timezone: true, restDays: true, dailyGoalMinutes: true } }),
+    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { timezone: true, restDays: true, dailyGoalMinutes: true, hp: true, streakDays: true } }),
     prisma.planningSpace.findUnique({ where: { userId } }),
     prisma.planVersion.findFirst({ where: { space: { userId }, state: "PROPOSED" }, select: { workModel: true } }),
   ]);
@@ -123,7 +123,7 @@ export async function compileContext(userId: number, now = new Date(), options: 
   const end = addDays(today, horizon);
   const historyStart = addDays(today, -28);
 
-  const [floating, calendar, subjects, sylfGoals, plannerGoals, links, otherQuests, sessions, blockRows] = await Promise.all([
+  const [floating, calendar, subjects, sylfGoals, plannerGoals, links, otherQuests, sessions, blockRows, recentHp, recentQuests] = await Promise.all([
     prisma.floatingRestDay.findMany({ where: { userId, dateKey: { gte: today, lt: end } }, select: { dateKey: true } }),
     readCalendar(userId, today, end, timezone, now),
     prisma.subject.findMany({ where: { userId, archivedAt: null }, select: { id: true, name: true, color: true, code: true, examBoard: true, level: true, nodes: { select: { id: true, nodeId: true, title: true, progress: true, isMastered: true, difficulty: true }, orderBy: { nodeId: "asc" }, take: 60 } }, orderBy: { id: "asc" }, take: 30 }),
@@ -133,6 +133,8 @@ export async function compileContext(userId: number, now = new Date(), options: 
     prisma.quest.findMany({ where: { userId, status: { in: ["PENDING", "ACTIVE", "IN_PROGRESS"] }, scheduledFor: { gte: today, lt: end }, planItem: null }, select: { scheduledFor: true, requiredMinutes: true, elapsedSeconds: true } }),
     prisma.studySession.findMany({ where: { userId, startedAt: { gte: new Date(now.getTime() - 29 * 86_400_000) } }, select: { questId: true, subjectId: true, durationSeconds: true, startedAt: true }, orderBy: { startedAt: "asc" }, take: 2000 }),
     prisma.planBlock.findMany({ where: { spaceId: space.id, removedVersion: null, localDate: { gte: addDays(today, -7) } }, orderBy: [{ localDate: "asc" }, { startMinute: "asc" }] }),
+    user.hp < 50 ? prisma.hpLedger.findMany({ where: { userId, createdAt: { gte: new Date(now.getTime() - 7 * 86_400_000) } }, select: { amount: true }, take: 200 }) : Promise.resolve([]),
+    user.streakDays === 0 ? prisma.quest.findMany({ where: { userId, createdAt: { gte: new Date(now.getTime() - 14 * 86_400_000) } }, select: { status: true }, take: 200 }) : Promise.resolve([]),
   ]);
 
   const snapshotSubjects: SnapshotSubject[] = subjects.map((s) => ({ id: s.id, name: s.name, color: s.color, code: s.code, board: s.examBoard, level: s.level }));
@@ -220,9 +222,15 @@ export async function compileContext(userId: number, now = new Date(), options: 
   const dailyMinutes = dateRange(historyStart, 28).map((d) => daily.get(d) ?? 0);
   const calibration = calibrate(samples, dailyMinutes, { dailyCap: space.settings.dailyCap, fallbackCapacity: Math.max(60, Math.round((user.dailyGoalMinutes * 1.25) / 5) * 5) });
 
+  const recentDamage = Math.abs(recentHp.filter((h) => h.amount < 0).reduce((s, h) => s + h.amount, 0));
+  const recentHealing = recentHp.filter((h) => h.amount > 0).reduce((s, h) => s + h.amount, 0);
+  const burnoutRisk = user.hp < 30 || (user.hp < 50 && recentDamage > recentHealing);
+  const struggling = user.streakDays === 0 && recentQuests.length >= 4 && recentQuests.filter((q) => q.status === "COMPLETED").length / recentQuests.length < 0.5;
+  const wellness = burnoutRisk || struggling ? { burnoutRisk, struggling } : undefined;
+
   // Blocks: past committed blocks become done or missed.
   const blocks: Block[] = blockRows.map((row) => ({ id: row.blockKey, item: row.itemKey, date: row.localDate, start: row.startMinute, end: row.endMinute, state: row.state.toLowerCase() as BlockState, pinned: row.pinned, questId: row.questId }));
-  const snapshot: PlanningSnapshot = { today, nowMinute: local.minute, timezone, days, subjects: snapshotSubjects, topics, calibration, settings: space.settings, studiedToday };
+  const snapshot: PlanningSnapshot = { today, nowMinute: local.minute, timezone, days, subjects: snapshotSubjects, topics, calibration, settings: space.settings, studiedToday, ...(wellness ? { wellness } : {}) };
   const itemStatus = new Map(model.items.map((i) => [i.key, i.status]));
   const marked = markMissed(blocks, snapshot, (item, date) => studied.has(`${item}|${date}`) || itemStatus.get(item) === "done");
   const transitions = marked.flatMap((b, i) => (b.state !== blocks[i].state ? [{ key: b.id, state: b.state }] : []));

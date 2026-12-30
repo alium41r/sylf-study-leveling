@@ -258,10 +258,11 @@ export function TimerScreen() {
   };
 
   const subjectsSeconds = subjects.reduce((acc, sub) => acc + (sub.todaySeconds || 0), 0);
-  const cumulativeSeconds =
-    user?.completedTodaySeconds !== undefined && user.completedTodaySeconds > 0
-      ? Math.max(subjectsSeconds, user.completedTodaySeconds)
-      : subjectsSeconds;
+  const cumulativeSeconds = Math.max(
+    subjectsSeconds,
+    user?.todayStudySeconds ?? 0,
+    user?.completedTodaySeconds ?? 0
+  );
 
   const activeQuests = quests.filter(
     (q) => q.status === "PENDING" || q.status === "IN_PROGRESS" || q.status === "ACTIVE"
@@ -478,9 +479,21 @@ export function TimerScreen() {
                       </button>
                       <div className={styles.itemContent}>
                         <div className={styles.itemTitleRow}>
-                          <div className={styles.tooltipWrapper}>
+                          <div
+                            className={styles.tooltipWrapper}
+                            onMouseEnter={(e) => {
+                              const heading = e.currentTarget.querySelector("h3");
+                              const truncated = Boolean(
+                                heading && heading.scrollWidth > heading.clientWidth + 1
+                              );
+                              if (truncated) e.currentTarget.setAttribute("data-truncated", "true");
+                              else e.currentTarget.removeAttribute("data-truncated");
+                            }}
+                          >
                             <h3 className={styles.itemTitle}>{quest.title}</h3>
-                            <div className={styles.tooltipPopup}>{quest.title}</div>
+                            <div className={styles.tooltipPopup} role="tooltip">
+                              {quest.title}
+                            </div>
                           </div>
                           <span
                             className={`${styles.diffChip} ${getDifficultyClass(quest.difficulty)}`}

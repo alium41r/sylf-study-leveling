@@ -290,7 +290,40 @@ export async function leaveParty(
   } }>>`
     SELECT public.leave_focus_party(${partyId}, ${userId}) AS result
   `;
-  return rows[0].result;
+  const result = rows[0].result;
+
+  // Guarantee that if the room is now empty (disbanded), any active FocusSession
+  // row for this party is also closed — even if the last departing member had not
+  // yet created a FocusSessionMember row before leaving.
+  if (result?.partyDisbanded) {
+    const now = new Date();
+    try {
+      if (prisma.focusSessionMember?.updateMany) {
+        await prisma.focusSessionMember.updateMany({
+          where: {
+            timerState: { not: "LEFT" },
+            session: { partyId, endedAt: null },
+          },
+          data: {
+            timerState: "LEFT",
+            currentStartedAt: null,
+            leftAt: now,
+            lastHeartbeatAt: now,
+          },
+        });
+      }
+      if (prisma.focusSession?.updateMany) {
+        await prisma.focusSession.updateMany({
+          where: { partyId, endedAt: null },
+          data: { endedAt: now },
+        });
+      }
+    } catch {
+      /* leave_focus_party already committed; best-effort sweep for edge rows */
+    }
+  }
+
+  return result;
 }
 
 /**

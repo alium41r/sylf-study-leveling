@@ -38,11 +38,11 @@ import {
 import { useProfileModal } from "@/app/components/ProfileModalContext";
 import { DecoratedAvatar } from "@/app/components/profile/ProfileVisuals";
 import { extractProfileStyle } from "@/lib/profile-style";
+import { deriveLiveFriendStudySeconds as getLiveFriendSeconds } from "@/lib/session-math";
 import type {
   LocalePrefs,
   PresenceStatus,
   SocialConversation,
-  SocialFriend,
   StudyServer,
 } from "@/lib/social-rooms";
 import { ChannelIcon } from "./ChannelsSidebar";
@@ -101,17 +101,6 @@ function formatCompactTimestamp(iso: string | undefined, localePrefs?: LocalePre
     month: "short",
     day: "numeric",
   });
-}
-
-function getLiveFriendSeconds(friend: SocialFriend, nowMs: number): number {
-  if (friend.isStudying && friend.activeSessionStartedAt) {
-    const started = new Date(friend.activeSessionStartedAt).getTime();
-    if (Number.isFinite(started)) {
-      const elapsed = Math.max(0, Math.floor((nowMs - started) / 1000));
-      return (friend.completedTodaySeconds ?? friend.todaySeconds) + elapsed;
-    }
-  }
-  return friend.todaySeconds;
 }
 
 export interface MobileSocialHubProps {

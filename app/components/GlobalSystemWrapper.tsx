@@ -73,8 +73,17 @@ export function GlobalSystemWrapper({ children }: { children: React.ReactNode })
   const hasAloft = useOptionalAloft() !== null;
   const pathname = usePathname();
   const isPublicAuthRoute =
-    pathname === "/" || pathname === "/login" || pathname === "/register";
-  const isFocusPartyRoute = pathname?.startsWith("/focus-party") ?? false;
+    pathname === "/" ||
+    pathname === "/login" ||
+    pathname === "/register" ||
+    pathname === "/forgot-password" ||
+    pathname === "/reset-password" ||
+    pathname === "/onboarding" ||
+    Boolean(pathname?.startsWith("/onboarding/"));
+  const isFocusSurfaceRoute =
+    pathname === "/focus" ||
+    Boolean(pathname?.startsWith("/focus/")) ||
+    Boolean(pathname?.startsWith("/focus-party"));
 
   return (
     <MotionConfig reducedMotion="user">
@@ -112,7 +121,7 @@ export function GlobalSystemWrapper({ children }: { children: React.ReactNode })
               {user && !isPublicAuthRoute ? <AcousticsDynamicIsland /> : null}
               {user && !isPublicAuthRoute ? <SessionInviteToast /> : null}
               {user && !isPublicAuthRoute ? <SessionEndToast /> : null}
-              {user && !isPublicAuthRoute && !isFocusPartyRoute ? <MinimizedFocusRoomCard /> : null}
+              {user && !isPublicAuthRoute && !isFocusSurfaceRoute ? <MinimizedFocusRoomCard /> : null}
               {user && !isPublicAuthRoute ? <TopRightBar /> : null}
             </ProfileModalProvider>
           </SettingsProvider>

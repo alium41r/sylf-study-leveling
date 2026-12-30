@@ -15,10 +15,11 @@ import React, { useMemo, useState } from "react";
 import { AlertCircle, ArrowRight, Check, Loader2, LogOut, UserPlus, X } from "lucide-react";
 import { UserAvatar } from "@/app/components/UserAvatar";
 import type { FocusPartyMemberView } from "@/lib/focus-party-types";
+import { endActiveStudySessionClient } from "@/lib/active-study-session";
 import { useFocusParty } from "./FocusPartyContext";
 import { markPartyAutostart } from "./focus-party-utils";
 import { MAX_STUDY_ROOM_MEMBERS } from "@/lib/study-rooms/contracts";
-import { useSafeRouter, useSafeUser } from "./focus-room-hooks";
+import { useSafeAuth, useSafeRouter } from "./focus-room-hooks";
 import stage from "../rooms/ChannelsStage.module.css";
 import styles from "./FocusRoom.module.css";
 
@@ -40,7 +41,8 @@ interface FocusRoomEntryProps {
 
 export function FocusRoomEntry({ onOpenInvite }: FocusRoomEntryProps) {
   const router = useSafeRouter();
-  const user = useSafeUser();
+  const auth = useSafeAuth();
+  const user = auth?.user ?? null;
   const currentUserId = user?.id ?? null;
 
   const {
@@ -274,7 +276,16 @@ export function FocusRoomEntry({ onOpenInvite }: FocusRoomEntryProps) {
                   data-testid="confirm-leave-party-btn"
                   disabled={isActionLoading}
                   onClick={async () => {
+                    const activeId = party?.party?.id ?? partySummary?.id ?? null;
+                    if (user?.id != null) {
+                      await endActiveStudySessionClient(user.id, {
+                        roomId: activeId,
+                        serverSessionId: user.activeSessionId ?? undefined,
+                        ensureServerEnded: true,
+                      });
+                    }
                     await leaveParty();
+                    void auth?.refreshStats?.();
                     setConfirmLeave(false);
                   }}
                   className={`${stage.btnGhost} ${styles.danger}`}

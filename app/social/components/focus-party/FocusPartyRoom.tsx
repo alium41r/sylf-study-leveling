@@ -36,8 +36,13 @@ import { FocusPartyMemberStage, FocusPartyStageParticipant } from "./FocusPartyM
 import { FocusPartyTimerLayoutRouter } from "./FocusPartyTimerLayoutRouter";
 import {
   DEFAULT_FOCUS_TIMER_CUSTOMIZATION,
+  getRoomBackdropForViewport,
   resolveTimerPlacement,
+  withFreePosition,
+  type TimerDragPoint,
+  type TimerDragSlot,
 } from "@/lib/focus-timer-customization";
+import { detectBackdropViewport } from "@/lib/focus-background-types";
 import styles from "./FocusParty.module.css";
 import { FeedLine, cx } from "./PartyVisuals";
 import { usePartyFeed } from "./usePartyFeed";
@@ -172,10 +177,27 @@ export function FocusPartyRoom() {
   const campfire = getCampfireProgress(collectiveSeconds);
 
   // The member's Focus Room layout (System Hub → Backdrops): its own backdrop
-  // when chosen and still available, otherwise the Focus timer's.
-  const roomSettings = (focusBg.timerCustomization ?? DEFAULT_FOCUS_TIMER_CUSTOMIZATION).room;
+  // when chosen and compatible with the current viewport, otherwise the Focus timer's.
+  const customization = focusBg.timerCustomization ?? DEFAULT_FOCUS_TIMER_CUSTOMIZATION;
+  const roomSettings = customization.room;
+  const currentViewport = focusBg.currentViewport ?? detectBackdropViewport();
+  const roomBackdropKey = getRoomBackdropForViewport(roomSettings, currentViewport);
+  const rawOwnBackdrop =
+    roomBackdropKey !== "same" ? focusBg.resolveBackdrop?.(roomBackdropKey) ?? null : null;
   const ownBackdrop =
-    roomSettings.backdrop !== "same" ? focusBg.resolveBackdrop?.(roomSettings.backdrop) ?? null : null;
+    rawOwnBackdrop &&
+    (rawOwnBackdrop.viewport === "any" || rawOwnBackdrop.viewport === currentViewport)
+      ? rawOwnBackdrop
+      : null;
+  const dragSlot: TimerDragSlot = `party-room:${currentViewport}`;
+  const partyDragConfig = {
+    surface: "party-room" as const,
+    viewport: currentViewport,
+    savedPosition: customization.freePositions?.[dragSlot] ?? null,
+    onSavePosition: (point: TimerDragPoint | null) => {
+      focusBg.updateTimerCustomization?.((current) => withFreePosition(current, dragSlot, point));
+    },
+  };
   const roomBackground = ownBackdrop
     ? ownBackdrop.background
     : focusBg.activeSource === "custom"
@@ -192,7 +214,11 @@ export function FocusPartyRoom() {
   const bannerError = error || focusBg.loadError || focusBg.syncError;
 
   return (
-    <div className={cx(styles.root, styles.room, autoHide.hidden && styles.hudHidden)} data-hud-hidden={autoHide.hidden || undefined}>
+    <div
+      className={cx(styles.root, styles.room, autoHide.hidden && styles.hudHidden)}
+      data-focus-party-room="true"
+      data-hud-hidden={autoHide.hidden || undefined}
+    >
       <FocusBackgroundRenderer
         activeBackground={ownBackdrop ? ownBackdrop.background : focusBg.activeBackground}
         isClassic={roomIsClassic}
@@ -204,7 +230,7 @@ export function FocusPartyRoom() {
         timerAlign={roomPlacement.align}
       />
 
-      <header className={cx(styles.hudTop, styles.hudFade)}>
+      <header className={cx(styles.hudTop, styles.hudFade)} data-timer-obstacle="party-hud-top">
         <div className={styles.hudLeft} data-simple-hide>
           <button
             type="button"
@@ -269,7 +295,7 @@ export function FocusPartyRoom() {
       </header>
 
       {bannerError && (
-        <div className={cx(styles.roomError, styles.hudFade)}>
+        <div className={cx(styles.roomError, styles.hudFade)} data-timer-obstacle="party-error">
           <div className={styles.errorBanner} role="alert" style={{ margin: 0 }}>
             <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <AlertCircle size={16} />
@@ -292,7 +318,7 @@ export function FocusPartyRoom() {
       )}
 
       <div className={styles.roomBody} data-testid="focus-party-room-body">
-        <aside className={cx(styles.roomSide, styles.hudFade)} aria-label="People in the room">
+        <aside className={cx(styles.roomSide, styles.hudFade)} aria-label="People in the room" data-timer-obstacle="party-side">
           <div className={styles.sideHead}>
             <h1 className={cx(styles.display, styles.hudPartyName)}>{party.party.name}</h1>
             <span className="sr-only">ACTIVE FOCUS ROOM</span>
@@ -324,6 +350,7 @@ export function FocusPartyRoom() {
             layoutKey={roomPlacement.layoutKey}
             background={roomBackground}
             placement={roomPlacement}
+            drag={partyDragConfig}
           />
         </div>
 
@@ -352,6 +379,7 @@ export function FocusPartyRoom() {
         activeSource={focusBg.activeSource}
         activeCustomBackground={focusBg.activeCustomBackground}
         onSelectCustomBackground={focusBg.selectCustomBackground}
+        currentViewport={currentViewport}
       />
     </div>
   );

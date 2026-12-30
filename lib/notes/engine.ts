@@ -4,6 +4,10 @@ import { NotesError } from "./errors";
 import type { NotesRepository } from "./repository";
 import { registerNotesFlush, registerNotesRecoveryCheck } from "./session";
 
+export const STREAM_SAVE_DEBOUNCE_MS = 400;
+export const STREAM_SAVE_MAX_WAIT_MS = 2000;
+export const STREAM_POLL_INTERVAL_MS = 10_000;
+
 export type SaveState =
   | "ready"
   | "saving"
@@ -142,6 +146,7 @@ export class NotesStream {
     return this.pausing || this.pauseHolds > 0;
   }
   private timer?: ReturnType<typeof setTimeout>;
+  private maxWaitTimer?: ReturnType<typeof setTimeout>;
   private poll?: ReturnType<typeof setInterval>;
   private refreshing?: Promise<void>;
   private activityVersion = 0;
@@ -199,8 +204,13 @@ export class NotesStream {
     if (typeof window !== "undefined") {
       window.addEventListener("beforeunload", this.navigationGuard);
       this.poll = setInterval(() => {
+        if (
+          typeof document !== "undefined" &&
+          document.visibilityState === "hidden"
+        )
+          return;
         void this.refresh().catch((error) => this.fail(error));
-      }, 2000);
+      }, STREAM_POLL_INTERVAL_MS);
     }
   }
   get doc(): Y.Doc {
@@ -273,6 +283,7 @@ export class NotesStream {
     );
   }
   private setState(state: SaveState): void {
+    if (this.state === state) return;
     this.state = state;
     for (const listener of this.listeners) {
       try {
@@ -296,6 +307,8 @@ export class NotesStream {
   private freezeBuffer(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
+    if (this.maxWaitTimer) clearTimeout(this.maxWaitTimer);
+    this.maxWaitTimer = undefined;
     if (this.buffer.length) {
       this.pending.push({
         operationId: newId(),
@@ -310,7 +323,13 @@ export class NotesStream {
     this.buffer.push(bytes.slice());
     if (this.failure) return;
     this.setState(this.isPaused() ? "pausing" : "saving");
-    if (!this.timer) this.timer = setTimeout(() => this.enqueue(), 20);
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.enqueue(), STREAM_SAVE_DEBOUNCE_MS);
+    if (!this.maxWaitTimer)
+      this.maxWaitTimer = setTimeout(
+        () => this.enqueue(),
+        STREAM_SAVE_MAX_WAIT_MS
+      );
   };
   private enqueue(): void {
     this.freezeBuffer();

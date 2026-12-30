@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { isPlanningRequest, preparePlannerHandoff, SylviePlannerHandoffSchema } from "@/lib/ai/sylvie/planner-bridge";
-import { COPILOT_LIMITS } from "@/lib/planner/copilot/contracts";
+import { isPlanningRequest, preparePlannerHandoff, prepareStructuredPlannerHandoff, SylviePlannerHandoffSchema } from "@/lib/ai/sylvie/planner-bridge";
+import { CHAT_TOOLS, createCanvasTurn, rescueLeakedQuestion } from "@/lib/ai/sylvie/canvas-tools";
+import { readSylvieTrailers } from "@/lib/ai/sylvie/rich/trailers";
 
 describe("Sylvie's Planner handoff", () => {
   it.each([
@@ -77,10 +78,65 @@ describe("Sylvie's Planner handoff", () => {
       message: "Make a study plan. ".repeat(200),
       history: Array.from({ length: 30 }, (_, index) => ({ role: "user", content: `Study chapter ${index}: ${"word ".repeat(100)}` })),
     });
-    expect(handoff.request.length).toBe(COPILOT_LIMITS.maxMessageChars);
-    expect(handoff.recent).toHaveLength(COPILOT_LIMITS.maxRecentTurns);
+    expect(handoff.request.length).toBe(600);
+    expect(handoff.recent).toHaveLength(8);
     expect(handoff.recent.every((turn) => turn.text.length <= 300)).toBe(true);
-    expect(handoff.recent.map((turn) => turn.text).join("").length).toBeLessThanOrEqual(COPILOT_LIMITS.maxRecentChars);
+    expect(handoff.recent.map((turn) => turn.text).join("").length).toBeLessThanOrEqual(2400);
     expect(SylviePlannerHandoffSchema.safeParse({ ...handoff, planId: "invented" }).success).toBe(false);
+  });
+
+  it("builds a validated structured handoff and exposes launchPlanner on the chat surface", () => {
+    expect(CHAT_TOOLS.some((t) => t.name === "launchPlanner")).toBe(true);
+    const turn = createCanvasTurn(null);
+    const result = turn.call("launchPlanner", {
+      title: "CIE A-Level Maths — first 3 chapters",
+      preset: "course",
+      due: "2027-01-20",
+      minutesPerDay: 90,
+      topics: "First 3 chapters",
+      weak: "Functions",
+      level: "CAIE A-Level 9709",
+    });
+    expect(result).toMatchObject({ ok: true });
+    const launched = turn.plannerLaunch();
+    expect(launched).toEqual({
+      title: "CIE A-Level Maths — first 3 chapters",
+      preset: "course",
+      due: "2027-01-20",
+      minutesPerDay: 90,
+      topics: "First 3 chapters",
+      weak: "Functions",
+      level: "CAIE A-Level 9709",
+      notes: null,
+    });
+
+    const handoff = prepareStructuredPlannerHandoff(launched!, { id: "chat-plan-001" });
+    expect(handoff.autoGenerate).toBe(true);
+    expect(handoff.mode).toBe("ROADMAP");
+    expect(handoff.fields).toEqual(launched);
+    expect(SylviePlannerHandoffSchema.safeParse(handoff).success).toBe(true);
+  });
+
+  it("rescues leaked [You asked the student: ...] plain text into an interactive question card", () => {
+    const leaked =
+      'When is your exam?\n[You asked the student: "When is your exam?" (choices: In 1 week, In 2 weeks, In 3 weeks, In a month, In 2 months)]';
+    const rescued = rescueLeakedQuestion(leaked);
+    expect(rescued.text).toBe("When is your exam?");
+    expect(rescued.question).toEqual({
+      id: "when-is-your",
+      text: "When is your exam?",
+      choices: ["In 1 week", "In 2 weeks", "In 3 weeks", "In a month", "In 2 months"],
+      allowFree: true,
+    });
+
+    const trailers = readSylvieTrailers(leaked);
+    expect(trailers.content).toBe("When is your exam?");
+    expect(trailers.question?.choices).toEqual([
+      "In 1 week",
+      "In 2 weeks",
+      "In 3 weeks",
+      "In a month",
+      "In 2 months",
+    ]);
   });
 });

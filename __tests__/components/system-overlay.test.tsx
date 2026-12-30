@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SystemOverlay from "@/app/components/system/SystemOverlay";
 import { resolvePresence } from "@/app/components/system/page-presence";
-import type { QuotaInfo } from "@/app/components/AiPlannerModal";
+import type { QuotaInfo } from "@/app/components/system/quota-types";
 import { clearClientCache } from "@/lib/client-data-cache";
 import { publishCalendarPage, currentCalendarPage } from "@/lib/ai/sylvie/calendar-page-context";
 

@@ -25,6 +25,17 @@ export function AddFriendModal({ onClose }: AddFriendModalProps) {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  useEffect(() => {
     if (!query || query.length < 2) {
       return;
     }
@@ -103,6 +114,9 @@ export function AddFriendModal({ onClose }: AddFriendModalProps) {
 
       {/* Modal */}
       <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-friend-modal-title"
         variants={modalDialogVariants}
         initial="initial"
         animate="animate"
@@ -110,16 +124,19 @@ export function AddFriendModal({ onClose }: AddFriendModalProps) {
         className="system-card relative w-full max-w-md p-4 md:p-6 z-10 flex flex-col max-h-[85dvh] md:max-h-[80vh] shadow-2xl"
       >
         <button
+          type="button"
           onClick={onClose}
-          className="absolute top-3 right-3 md:top-4 md:right-4 text-text-muted hover:text-text-primary transition-colors"
+          aria-label="Close"
+          className="absolute top-3 right-3 md:top-4 md:right-4 text-text-muted hover:text-text-primary transition-colors cursor-pointer"
         >
           ✕
         </button>
 
         <h2
-          className="text-lg md:text-xl font-bold mb-3 md:mb-4 font-sans uppercase tracking-wide text-accent-text-light"
+          id="add-friend-modal-title"
+          className="text-lg md:text-xl font-bold mb-3 md:mb-4 font-sans tracking-tight text-accent-text-light"
         >
-          ADD FRIEND
+          Add friend
         </h2>
 
         {error && (

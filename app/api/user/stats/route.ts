@@ -8,7 +8,8 @@ import { formatScholarId } from "@/lib/scholar-id";
 import { TimezoneService } from "@/lib/timezone-service";
 import { getUserTimezone } from "@/lib/timezone-server";
 import { getCognitiveEffects } from "@/lib/cognitive-stats";
-import { storedStudySeconds, studySessionIsRunning } from "@/lib/session-math";
+import { summarizeOwnerStudySessions } from "@/lib/session-math";
+import { buildOwnerTodayAndOpenSessionsQuery } from "@/lib/active-study-server";
 import { isEmailInAdminBootstrap } from "@/lib/auth-admin";
 import { toCompactUserMediaUrl } from "@/lib/user-media";
 
@@ -28,25 +29,9 @@ export async function GET(req: NextRequest) {
     const readTodaySessions = (tz: string) => {
       const todayStart = TimezoneService.getStartOfDayUTC(tz, now);
       const todayDate = TimezoneService.getUserLocalDate(tz, now);
-      return prisma.studySession.findMany({
-        where: {
-          userId: session.userId,
-          OR: [
-            { executionState: null, startedAt: { gte: todayStart } },
-            { executionState: { not: null }, executionContext: { path: ["actualCivilDate"], equals: todayDate } },
-          ],
-        },
-        select: {
-          id: true,
-          subjectId: true,
-          questId: true,
-          durationMinutes: true,
-          durationSeconds: true,
-          startedAt: true,
-          endedAt: true,
-          executionState: true,
-        },
-      });
+      return prisma.studySession.findMany(
+        buildOwnerTodayAndOpenSessionsQuery(session.userId, todayStart, todayDate)
+      );
     };
 
     const [user, initialTodaySessions] = await Promise.all([
@@ -115,18 +100,8 @@ export async function GET(req: NextRequest) {
       ? initialTodaySessions
       : await readTodaySessions(userTimezone);
 
-    let completedTodaySeconds = 0;
-    let todayStudySeconds = 0;
-    let activeSessionStartedAt: string | null = null;
-    const activeTime = todaySessions.find(s => s.executionState === "PAUSED" || studySessionIsRunning(s));
-
-    for (const s of todaySessions) {
-      const seconds = storedStudySeconds(s);
-      todayStudySeconds += seconds;
-      if (s.endedAt || s.executionState === "ENDED") completedTodaySeconds += seconds;
-      if (studySessionIsRunning(s) && !activeSessionStartedAt) activeSessionStartedAt = s.startedAt.toISOString();
-    }
-    const todayStudyMinutes = Math.floor(todayStudySeconds / 60);
+    const todayDate = TimezoneService.getUserLocalDate(userTimezone, now);
+    const sessionSummary = summarizeOwnerStudySessions(todaySessions, todayDate);
 
     const scholarId = user.scholarId || formatScholarId(user.id);
     const xpToNextLevel = xpForNextLevel(user.level);
@@ -151,14 +126,7 @@ export async function GET(req: NextRequest) {
         effectiveMaxHp,
         resources,
         resourceRequests,
-        completedTodaySeconds,
-        todayStudySeconds,
-        todayStudyMinutes,
-        activeSessionStartedAt,
-        activeSessionId: activeTime?.id ?? null,
-        activeSessionSubjectId: activeTime?.subjectId ?? null,
-        activeSessionQuestId: activeTime?.questId ?? null,
-        activeSessionStudySeconds: activeTime?.durationSeconds ?? 0,
+        ...sessionSummary,
       },
       { status: 200, headers: NO_STORE_HEADERS }
     );

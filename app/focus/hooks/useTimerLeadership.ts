@@ -42,6 +42,7 @@ const ACQUIRE_RETRIES = 3;
 
 export function useTimerLeadership(cacheKey: string) {
   const [isPrimary, setIsPrimary] = useState(false);
+  const [isMirror, setIsMirror] = useState(false);
   const [locksUnavailable, setLocksUnavailable] = useState(false);
   const isPrimaryRef = useRef(false);
   const mountedRef = useRef(false);
@@ -51,9 +52,10 @@ export function useTimerLeadership(cacheKey: string) {
   const lockName = `sylf-timer:${cacheKey}`;
   const leaseKey = `sylf-timer-lease:${cacheKey}`;
 
-  const setPrimary = useCallback((v: boolean) => {
+  const setPrimary = useCallback((v: boolean, mirror = false) => {
     isPrimaryRef.current = v;
     setIsPrimary(v);
+    setIsMirror(v ? false : mirror);
   }, []);
 
   useEffect(() => {
@@ -65,7 +67,7 @@ export function useTimerLeadership(cacheKey: string) {
       handoffUntilRef.current = Date.now() + REACQUIRE_MS;
       const release = heldLocks.get(lockName) === tabIdRef.current ? lockReleasers.get(lockName) : undefined;
       if (release) { lockReleasers.delete(lockName); heldLocks.delete(lockName); release(); }
-      setPrimary(false);
+      setPrimary(false, true);
     };
     if (handoff) handoff.onmessage = event => { if (event.data?.key && event.data?.id) relinquish(event.data.key, event.data.id); };
     const onHandoff = (event: StorageEvent) => {
@@ -84,7 +86,11 @@ export function useTimerLeadership(cacheKey: string) {
 
       const tryAcquire = (attempt: number = 0) => {
         if (cancelled || Date.now() < handoffUntilRef.current) return;
-        if (heldLocks.has(lockName)) { setPrimary(heldLocks.get(lockName) === tabIdRef.current); return; }
+        if (heldLocks.has(lockName)) {
+          const own = heldLocks.get(lockName) === tabIdRef.current;
+          setPrimary(own, !own);
+          return;
+        }
         locks
           .request(lockName, { mode: "exclusive", ifAvailable: true }, (lock: unknown) => {
             if (cancelled) return;
@@ -92,14 +98,15 @@ export function useTimerLeadership(cacheKey: string) {
               // A concurrent acquisition callback may already have won this
               // instance's lock. Its late miss must not demote the holder.
               if (heldLocks.get(lockName) === tabIdRef.current) { setPrimary(true); return; }
-              setPrimary(false);
               // Someone else holds it — either a genuine primary tab or a
               // release race (StrictMode remount / a stale holder mid-release).
-              // Retry a few times before settling on mirror.
+              // Retry a few times before settling on mirror so opening /focus
+              // never flashes a false "another tab" banner.
               if (attempt < ACQUIRE_RETRIES) {
+                setPrimary(false, false);
                 setTimeout(() => tryAcquire(attempt + 1), ACQUIRE_RETRY_MS);
               } else {
-                setPrimary(false);
+                setPrimary(false, true);
               }
               return;
             }
@@ -150,7 +157,7 @@ export function useTimerLeadership(cacheKey: string) {
         } else if (leaseIsHeldBy(lease, Date.now(), tabIdRef.current)) {
           setPrimary(true);
         } else {
-          setPrimary(false);
+          setPrimary(false, true);
         }
       } catch {
         setPrimary(true); // storage unavailable — behave as primary
@@ -234,8 +241,8 @@ export function useTimerLeadership(cacheKey: string) {
       const lease = readLease(localStorage.getItem(leaseKey));
       if (lease && lease.id === tabIdRef.current) localStorage.removeItem(leaseKey);
     } catch { /* ignore */ }
-    setPrimary(false);
+    setPrimary(false, false);
   }, [lockName, leaseKey, setPrimary]);
 
-  return { isPrimary, isPrimaryRef, acquireLeadership, releaseLeadership };
+  return { isPrimary, isPrimaryRef, isMirror, acquireLeadership, releaseLeadership };
 }

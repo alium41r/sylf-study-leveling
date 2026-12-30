@@ -216,9 +216,17 @@ export function rememberPath(memory: SpacesMemory, pathname: string | null | und
   return { ...memory, [destination.space]: destination.id };
 }
 
-/** Where choosing a Space leads: its remembered destination when the person may still see it, otherwise its first. */
-export function hrefForSpace(space: SpaceId, memory: SpacesMemory, options: DestinationOptions = {}): string {
-  const available = destinationsFor(space, options);
+/**
+ * Where choosing a Space leads: its remembered destination when the person may still see it, otherwise its first. A Space
+ * whose rail a mode has emptied still leads to its first page.
+ * Pass `allowedDestinations` (e.g. from `simpleDestinationsFor`) when a mode filters the Space's rail.
+ */
+export function hrefForSpace(
+  space: SpaceId,
+  memory: SpacesMemory,
+  options: DestinationOptions & { allowedDestinations?: readonly SpaceDestination[] } = {}
+): string {
+  const available = options.allowedDestinations ?? destinationsFor(space, options);
   const remembered = available.find((destination) => destination.id === memory[space]);
-  return (remembered ?? available[0]).href;
+  return (remembered ?? available[0] ?? SPACE_DESTINATIONS[space][0]).href;
 }

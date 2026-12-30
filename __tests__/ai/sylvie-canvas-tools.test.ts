@@ -33,8 +33,8 @@ describe("Sylvie's canvas tools", () => {
     // When only the choices may be picked, "Other" is all the student has, so it stays.
     expect(boundQuestionEvent({ id: "s", text: "Which?", choices: ["A", "Other"], allowFree: false })!.choices).toEqual(["A", "Other"]);
   });
-  it("are display tools only: never mutation tools, and only these four", () => {
-    expect([...CANVAS_TOOL_NAMES].sort()).toEqual(["askStudent", "openWindow", "showSteps", "updateStep"]);
+  it("are display tools only: never mutation tools, and only these five", () => {
+    expect([...CANVAS_TOOL_NAMES].sort()).toEqual(["askStudent", "launchPlanner", "openWindow", "showSteps", "updateStep"]);
     for (const name of CANVAS_TOOL_NAMES) expect(MUTATION_TOOLS.has(name)).toBe(false);
     expect(CANVAS_TOOLS.every((tool) => tool.parameters?.type === "object")).toBe(true);
   });
@@ -44,7 +44,7 @@ describe("Sylvie's canvas tools", () => {
     expect(parseSylvieSurface("chat")).toBe("chat");
     for (const raw of [undefined, null, "Canvas", "Chat", "window", "canvas ", "chat ", 1, { surface: "canvas" }]) expect(parseSylvieSurface(raw)).toBe("window");
     expect([usesCanvasRuntime("window"), usesCanvasRuntime("canvas"), usesCanvasRuntime("chat")]).toEqual([false, true, true]);
-    expect(CHAT_TOOLS.map((tool) => tool.name).sort()).toEqual(["askStudent", "showSteps", "updateStep"]);
+    expect(CHAT_TOOLS.map((tool) => tool.name).sort()).toEqual(["askStudent", "launchPlanner", "showSteps", "updateStep"]);
     expect(parseAnswering("board")).toBe("board");
     expect(parseAnswering("Exam-Board_2")).toBe("exam-board_2");
     for (const raw of ["", "a b", "x".repeat(41), "<script>", 7, null, "-lead"]) expect(parseAnswering(raw)).toBeNull();

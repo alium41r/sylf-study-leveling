@@ -36,7 +36,7 @@ export function Pane({ title, count, action, children, className, dropActive, ba
         {count !== undefined && count !== null ? <span className={styles.count}>{count}</span> : null}
         {action ? <div className={styles.action}>{action}</div> : null}
       </header>
-      <div className={styles.body}>{children}</div>
+      <div className={styles.body} data-pane-body="">{children}</div>
     </section>
   );
 }

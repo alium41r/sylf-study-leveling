@@ -144,6 +144,35 @@ describe("timer lifecycle on genuine PostgreSQL", () => {
       .rejects.toMatchObject({ detail: { code: "PROTECTED_EXECUTION" } });
     expect((await connection.query('SELECT "endedAt" FROM "StudySession" WHERE id=$1', [fixture.session.id])).rows[0].endedAt).toBeNull();
   });
+  it("auto-closes a >12h abandoned zombie session at its honest last-activity time so future days never lock out or truncate", async () => {
+    const ownerId = await user(connection);
+    const subjA = (await connection.query('INSERT INTO "Subject" ("userId",name) VALUES ($1,\'Physics\') RETURNING id', [ownerId])).rows[0];
+    const subjB = (await connection.query('INSERT INTO "Subject" ("userId",name) VALUES ($1,\'Mathematics\') RETURNING id', [ownerId])).rows[0];
+    const zombieStart = new Date(Date.now() - 40 * 3_600_000);
+    const zombieLastActive = new Date(zombieStart.getTime() + 607_000);
+    await connection.query('UPDATE "User" SET "createdAt"=$2 WHERE id=$1', [ownerId, zombieStart.toISOString()]);
+    const zombie = await service.startLegacy(ownerId, undefined, subjA.id, { clientSessionKey: randomUUID(), startedAt: zombieStart.toISOString() }, true);
+    await service.transition(ownerId, {
+      schemaVersion: 2, sessionId: zombie.id, expectedExecutionVersion: zombie.execution!.executionVersion,
+      idempotencyKey: randomUUID(), action: "PROGRESS", cumulativeFocusSeconds: 607, cumulativeBreakSeconds: 0,
+      occurredAt: zombieLastActive.toISOString(),
+    });
+    // Starting another subject 40 hours later must auto-close the zombie at zombieLastActive (not NOW)
+    // and credit 100% of a fresh session without truncating it to 5 seconds.
+    const freshStart = new Date(Date.now() - 120_000);
+    const freshEnd = new Date(Date.now() - 60_000);
+    const fresh = await service.startLegacy(ownerId, undefined, subjB.id, { clientSessionKey: randomUUID(), startedAt: freshStart.toISOString() }, true);
+    const zombieAfter = (await connection.query('SELECT "endedAt","durationSeconds","executionState" FROM "StudySession" WHERE id=$1', [zombie.id])).rows[0];
+    expect(zombieAfter.executionState).toBe("ENDED");
+    expect(zombieAfter.durationSeconds).toBe(607);
+    expect(Math.abs(new Date(`${String(zombieAfter.endedAt).replace(" ", "T")}Z`).getTime() - zombieLastActive.getTime())).toBeLessThan(2000);
+    const ended = await service.transition(ownerId, {
+      schemaVersion: 2, sessionId: fresh.id, expectedExecutionVersion: fresh.execution!.executionVersion,
+      idempotencyKey: randomUUID(), action: "END", cumulativeFocusSeconds: 60, cumulativeBreakSeconds: 0,
+      occurredAt: freshEnd.toISOString(),
+    });
+    expect(ended.execution.acceptedFocusSeconds).toBe(60);
+  });
   it("keeps focus plus break inside one wall budget when stale writers disagree", async () => {
     const fixture = await legacy();
     await service.settleLegacy(fixture.ownerId, { id: fixture.session.id, focus: 300, breaks: 60, complete: false, final: false });

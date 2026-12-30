@@ -1,20 +1,33 @@
 "use client";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
-  Download,
+  ArrowUpRight,
+  ChevronRight,
+  Cloud,
+  CloudOff,
   Copy,
-  Trash2,
-  History,
-  RotateCcw,
+  Download,
   FolderInput,
+  HardDrive,
+  History,
   Loader2,
+  RefreshCw,
+  RotateCcw,
   Star,
+  Trash2,
+  Unlink,
 } from "lucide-react";
-import type { NotesLibrary, NoteSummary } from "@/lib/notes/library";
 import type {
-  Revision,
-  DocumentDescriptor,
+  NotesCloudConnection,
+  NotesLibrary,
+  NoteSummary,
+  NotesStorageMode,
+} from "@/lib/notes/library";
+import type { CalmStatusSnapshot } from "@/lib/notes/calm-status";
+import type {
   AssetDescriptor,
+  DocumentDescriptor,
+  Revision,
 } from "@/lib/notes/contracts";
 import { textFragments } from "@/lib/notes/text-boxes";
 import { exportNotes, exportNotesRecovery } from "@/lib/notes/portable";
@@ -22,22 +35,58 @@ import { exportLockedNotesDevice } from "@/lib/notes/device-recovery";
 import NotesDialog from "./NotesDialog";
 import { downloadNotesBytes as downloadBytes } from "@/lib/notes/download";
 import s from "../Notes.module.css";
+
 const InkThumbnail = lazy(() => import("./InkThumbnail"));
 const PdfThumbnail = lazy(() => import("./PdfThumbnail"));
+
 export interface NotesModal {
-  type: "folder" | "notebook" | "manage" | "history" | "recovery" | "conflict";
+  type:
+    | "folder"
+    | "notebook"
+    | "manage"
+    | "history"
+    | "account"
+    | "recovery"
+    | "conflict";
   id?: string;
   parentId?: string | null;
   ink?: boolean;
 }
+
 export interface NotesSubject {
   id: number;
   name: string;
 }
+
+function formatSyncTime(iso?: string): string {
+  if (!iso) return "";
+  const ts = Date.parse(iso);
+  if (Number.isNaN(ts)) return "";
+  const diffSec = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  if (diffSec < 60) return "Just now";
+  const diffMin = Math.round(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.round(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  return new Date(ts).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
+}
+
 export default function NotesActions({
   library,
   modal,
   subjects,
+  storageMode = "local",
+  connection,
+  driveConfigured = false,
+  canonicalNotesURL,
+  localAccess = true,
+  calmStatus,
+  onConnect,
+  onDisconnect,
+  onSyncNow,
   onClose,
   onOpen,
   onError,
@@ -46,6 +95,15 @@ export default function NotesActions({
   library: NotesLibrary;
   modal: NotesModal;
   subjects: NotesSubject[];
+  storageMode?: NotesStorageMode;
+  connection?: NotesCloudConnection | null;
+  driveConfigured?: boolean;
+  canonicalNotesURL?: string;
+  localAccess?: boolean;
+  calmStatus?: CalmStatusSnapshot;
+  onConnect?: () => Promise<void>;
+  onDisconnect?: () => Promise<void>;
+  onSyncNow?: () => Promise<void>;
   onClose: () => void;
   onOpen: (id: string) => Promise<void>;
   onError: (error: string) => void;
@@ -63,6 +121,10 @@ export default function NotesActions({
     [subject, setSubject] = useState(note?.view.descriptor.subjectId || ""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
+    [confirmDisconnect, setConfirmDisconnect] = useState(false),
+    [advancedOpen, setAdvancedOpen] = useState(
+      modal.type === "recovery" || !!snapshot.memoryPending
+    ),
     [history, setHistory] = useState<Revision[]>([]),
     [preview, setPreview] = useState(""),
     [inkPreview, setInkPreview] = useState<NoteSummary>(),
@@ -75,40 +137,32 @@ export default function NotesActions({
     [scanning, setScanning] = useState(false),
     [recoveryInfo, setRecoveryInfo] = useState<{
       stages: AssetDescriptor[];
-      pending: number;
-      blocked: number;
-      errors: string[];
       used?: number;
       quota?: number;
     }>();
   const scan = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => scan.current?.abort(), []);
+
+  const isAccountModal = modal.type === "account" || modal.type === "recovery";
+
   useEffect(() => {
     let active = true;
     const id = modal.id;
-    if (modal.type === "recovery")
+    if (isAccountModal && advancedOpen)
       void Promise.all([
         library.repository.pendingAssets(),
-        library.repository.jobs(),
         navigator.storage?.estimate?.() ||
           Promise.resolve({ usage: undefined, quota: undefined }),
       ])
-        .then(([stages, jobs, estimate]) => {
+        .then(([stages, estimate]) => {
           if (active)
             setRecoveryInfo({
               stages,
-              pending: jobs.filter((j) => j.state !== "verified").length,
-              blocked: jobs.filter((j) => j.state === "blocked").length,
-              errors: [
-                ...new Set(jobs.flatMap((j) => (j.error ? [j.error] : []))),
-              ],
               used: estimate.usage,
               quota: estimate.quota,
             });
         })
-        .catch((error) => {
-          if (active) setError(error.message);
-        });
+        .catch(() => {});
     if (modal.type === "history" && id)
       void library.repository
         .listRevisions(id)
@@ -141,7 +195,8 @@ export default function NotesActions({
     return () => {
       active = false;
     };
-  }, [library, modal.type, modal.id]);
+  }, [library, modal.type, modal.id, isAccountModal, advancedOpen]);
+
   const run = async (fn: () => Promise<unknown>, close = true) => {
     setBusy(true);
     setError("");
@@ -159,14 +214,17 @@ export default function NotesActions({
       setBusy(false);
     }
   };
+
   const title = {
     folder: folder ? "Edit folder" : "New folder",
     notebook: modal.ink ? "Handwritten notebook" : "New notebook",
-    manage: "Document details",
+    manage: "Note details",
     history: "Version history",
-    recovery: "Recovery & storage",
+    account: "Google Drive & Sync",
+    recovery: "Google Drive & Sync",
     conflict: "Review preserved versions",
   }[modal.type];
+
   const exportSelection = async () => {
     await library.flushEditors();
     const file = await exportNotes(
@@ -178,6 +236,34 @@ export default function NotesActions({
       `${note?.view.descriptor.title || "Sylf Notes library"}.sylfnote`
     );
   };
+
+  const isConnected = storageMode === "google-drive";
+  const accountEmail = connection?.label || "Google Drive";
+  const needsReconnect =
+    calmStatus?.kind === "reconnect" ||
+    connection?.status === "RECONNECT" ||
+    snapshot.errorCode === "AUTH";
+  const isOffline = calmStatus?.kind === "offline";
+  const syncedLabel = formatSyncTime(snapshot.lastSyncedAt || snapshot.verifiedAt);
+
+  const badgeTone = needsReconnect
+    ? "warning"
+    : calmStatus?.kind === "error"
+      ? "error"
+      : isConnected && !isOffline
+        ? "synced"
+        : "local";
+
+  const badgeText = needsReconnect
+    ? "Reconnect needed"
+    : calmStatus?.kind === "syncing"
+      ? "Syncing…"
+      : isOffline
+        ? "Offline"
+        : isConnected
+          ? "Synced"
+          : "Local only";
+
   return (
     <NotesDialog
       title={title}
@@ -278,7 +364,7 @@ export default function NotesActions({
             >
               Cancel
             </button>
-            <button className={s.primary} disabled={busy}>
+            <button type="submit" className={s.primary} disabled={busy}>
               {busy ? <Loader2 size={17} className={s.spin} /> : "Save"}
             </button>
           </div>
@@ -287,6 +373,7 @@ export default function NotesActions({
       {modal.type === "manage" && note && (
         <div className={s.actionList}>
           <button
+            type="button"
             disabled={busy}
             onClick={() =>
               void run(() =>
@@ -302,6 +389,7 @@ export default function NotesActions({
               : "Add to favorites"}
           </button>
           <button
+            type="button"
             disabled={busy}
             onClick={() =>
               void run(async () => {
@@ -311,16 +399,18 @@ export default function NotesActions({
             }
           >
             <Copy size={17} />
-            Duplicate document
+            Duplicate note
           </button>
           <button
+            type="button"
             disabled={busy}
             onClick={() => void run(exportSelection, false)}
           >
             <Download size={17} />
-            Export portable copy
+            Export copy (.sylfnote)
           </button>
           <button
+            type="button"
             disabled={busy}
             onClick={() =>
               void run(async () => {
@@ -333,18 +423,14 @@ export default function NotesActions({
             }
           >
             <Trash2 size={17} />
-            {note.view.state === "trashed"
-              ? "Restore document"
-              : "Move to Trash"}
+            {note.view.state === "trashed" ? "Restore note" : "Move to Trash"}
           </button>
-          <p>
-            Trash keeps your content and history. Export files contain readable
-            note content; keep copies somewhere safe.
-          </p>
+          <p>Notes in Trash keep their content until you restore them.</p>
         </div>
       )}
       {modal.type === "folder" && folder && (
         <button
+          type="button"
           className={s.dangerButton}
           disabled={busy}
           onClick={() =>
@@ -360,8 +446,8 @@ export default function NotesActions({
       {modal.type === "history" && (
         <>
           <p className={s.hint}>
-            Every saved revision is retained. Restoring creates a separate note
-            and preserves the current document.
+            Saved revisions are kept automatically. Restoring opens a separate
+            copy so your current note stays intact.
           </p>
           <div className={s.historyList}>
             {history.slice(0, historyLimit).map((revision) => (
@@ -382,6 +468,7 @@ export default function NotesActions({
                   </small>
                 </div>
                 <button
+                  type="button"
                   className={s.secondary}
                   disabled={busy}
                   onClick={() =>
@@ -396,10 +483,10 @@ export default function NotesActions({
                       {
                         const inkPage = descriptor.pages.find((p) =>
                           descriptor.streams.some(
-                            (s) =>
-                              (s.streamId === p.streamId ||
-                                s.streamId === p.extensions.inkStreamId) &&
-                              ["sylf-ink/1", "sylf-pdf/1"].includes(s.adapter)
+                            (st) =>
+                              (st.streamId === p.streamId ||
+                                st.streamId === p.extensions.inkStreamId) &&
+                              ["sylf-ink/1", "sylf-pdf/1"].includes(st.adapter)
                           )
                         );
                         if (inkPage) {
@@ -437,8 +524,8 @@ export default function NotesActions({
                       try {
                         setPreview(
                           textFragments(loaded.doc)
-                            .map((name) =>
-                              loaded.doc.getXmlFragment(name).toString()
+                            .map((frag) =>
+                              loaded.doc.getXmlFragment(frag).toString()
                             )
                             .join(" ")
                             .replace(/<[^>]*>/g, " ")
@@ -453,6 +540,7 @@ export default function NotesActions({
                   Preview
                 </button>
                 <button
+                  type="button"
                   className={s.iconButton}
                   disabled={busy}
                   title="Restore as a new note"
@@ -475,6 +563,7 @@ export default function NotesActions({
           </div>
           {history.length > historyLimit && (
             <button
+              type="button"
               className={s.secondary}
               onClick={() => setHistoryLimit((n) => n + 100)}
             >
@@ -531,8 +620,7 @@ export default function NotesActions({
         <>
           <p className={s.hint}>
             All versions and text edits are preserved. Choose the title and
-            organization to keep. Text, images and pages from the alternatives
-            remain available.
+            organization to keep.
           </p>
           {alternatives.map((alt) => (
             <div key={alt.hash} className={s.conflictChoice}>
@@ -546,6 +634,7 @@ export default function NotesActions({
                 </small>
               </div>
               <button
+                type="button"
                 className={s.secondary}
                 disabled={busy}
                 onClick={() =>
@@ -561,83 +650,162 @@ export default function NotesActions({
           ))}
         </>
       )}
-      {modal.type === "recovery" && (
-        <>
-          <p className={s.hint}>
-            <a
-              href="/notes-licenses/notices.txt"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Open-source notices
-            </a>{" "}
-            ·{" "}
-            <a href="/notes-licenses/blocknote-0.56.0-source.zip" download>
-              BlockNote covered source
-            </a>
-          </p>
-          {recoveryInfo && (
-            <div className={s.hint} role="status">
-              <p>
-                {recoveryInfo.pending} revisions waiting for cloud verification
-                · {recoveryInfo.blocked} blocked
-                {recoveryInfo.errors.length
-                  ? ` · ${recoveryInfo.errors.join(", ")}`
-                  : ""}
-              </p>
-              <p>
-                {snapshot.verifiedAt
-                  ? `Last cloud verification: ${new Date(snapshot.verifiedAt).toLocaleString()}`
-                  : "No current full cloud verification."}
-              </p>
-              {recoveryInfo.quota && (
-                <p>
-                  Sylf browser storage:{" "}
-                  {Math.round((recoveryInfo.used || 0) / 1048576)} /{" "}
-                  {Math.round(recoveryInfo.quota / 1048576)} MiB estimated.
-                  Browser persistence is advisory.
-                </p>
-              )}
-            </div>
-          )}
-          {!!recoveryInfo?.stages.length && (
-            <div className={s.actionList}>
-              <p>
-                Retained uploads ({recoveryInfo.stages.length}). These originals
-                are kept even if attaching them was interrupted.
-              </p>
-              {recoveryInfo.stages.slice(0, 100).map((asset) => (
-                <button
-                  key={asset.assetId}
-                  disabled={busy}
-                  onClick={() =>
-                    void run(
-                      async () =>
-                        downloadBytes(
-                          await library.repository.readContent(asset.content),
-                          asset.name || asset.assetId
-                        ),
-                      false
+      {isAccountModal && (
+        <div className={s.accountModal}>
+          <div className={s.accountSummary}>
+            <div className={s.accountHeader}>
+              <div className={s.accountIdentity}>
+                <span className={s.accountIcon} data-tone={badgeTone}>
+                  {isConnected ? (
+                    needsReconnect ? (
+                      <CloudOff size={18} />
+                    ) : (
+                      <Cloud size={18} />
                     )
-                  }
-                >
-                  <Download size={16} />
-                  Save original: {asset.name || asset.assetId.slice(0, 12)}
-                </button>
-              ))}
-              {recoveryInfo.stages.length > 100 && (
-                <p>
-                  First 100 shown. All originals remain retained on this device.
-                </p>
+                  ) : (
+                    <HardDrive size={18} />
+                  )}
+                </span>
+                <div className={s.accountMeta}>
+                  <strong>
+                    {isConnected ? accountEmail : "Saved on this device"}
+                  </strong>
+                  <span>
+                    {isConnected
+                      ? needsReconnect
+                        ? "Google Drive sync paused"
+                        : syncedLabel
+                          ? `Last synced ${syncedLabel}`
+                          : "Connected to Google Drive"
+                      : "Stored in this browser"}
+                  </span>
+                </div>
+              </div>
+              <span className={s.accountStatusBadge} data-tone={badgeTone}>
+                <i className={s.statusDot} data-tone={badgeTone} />
+                {badgeText}
+              </span>
+            </div>
+            <p className={s.accountDescription}>
+              {isConnected
+                ? needsReconnect
+                  ? `Reconnect ${accountEmail} to resume Google Drive backup. Your notes stay saved locally on this device.`
+                  : isOffline
+                    ? "You appear to be offline. Your edits are saved locally and will sync automatically when you reconnect."
+                    : "Your notes save automatically on this device and back up to your Google Drive in the background."
+                : "Your notes work offline right here. Connect Google Drive anytime to back them up safely and sync across devices."}
+            </p>
+            <div className={s.accountActions}>
+              {!isConnected ? (
+                canonicalNotesURL && !localAccess ? (
+                  <a className={s.primary} href={canonicalNotesURL}>
+                    Continue to Sylf to connect <ArrowUpRight size={15} />
+                  </a>
+                ) : driveConfigured && onConnect ? (
+                  <button
+                    type="button"
+                    className={s.primary}
+                    disabled={busy}
+                    onClick={() => void run(onConnect, false)}
+                  >
+                    {busy ? (
+                      <Loader2 size={16} className={s.spin} />
+                    ) : (
+                      <Cloud size={16} />
+                    )}
+                    Connect Google Drive
+                  </button>
+                ) : (
+                  <span className={s.hint}>
+                    Google Drive sync isn’t enabled on this server.
+                  </span>
+                )
+              ) : (
+                <>
+                  {needsReconnect && onConnect && (
+                    <button
+                      type="button"
+                      className={s.primary}
+                      disabled={busy}
+                      onClick={() => void run(onConnect, false)}
+                    >
+                      {busy ? (
+                        <Loader2 size={16} className={s.spin} />
+                      ) : (
+                        <Cloud size={16} />
+                      )}
+                      Reconnect Google Drive
+                    </button>
+                  )}
+                  {onSyncNow && (
+                    <button
+                      type="button"
+                      className={s.secondary}
+                      disabled={busy}
+                      onClick={() => void run(onSyncNow, false)}
+                    >
+                      <RefreshCw size={15} className={busy ? s.spin : ""} />
+                      Sync now
+                    </button>
+                  )}
+                  {onDisconnect && !confirmDisconnect && (
+                    <button
+                      type="button"
+                      className={s.ghostDanger}
+                      disabled={busy}
+                      onClick={() => setConfirmDisconnect(true)}
+                    >
+                      <Unlink size={15} />
+                      Disconnect
+                    </button>
+                  )}
+                </>
               )}
             </div>
-          )}
+            {confirmDisconnect && onDisconnect && (
+              <div className={s.disconnectConfirm}>
+                <p>
+                  Disconnect Google Drive? Your notes stay saved in this
+                  browser, and cloud sync will pause until you reconnect.
+                </p>
+                <div className={s.dialogActions}>
+                  <button
+                    type="button"
+                    className={s.secondary}
+                    disabled={busy}
+                    onClick={() => setConfirmDisconnect(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className={s.primary}
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        await onDisconnect();
+                        setConfirmDisconnect(false);
+                      })
+                    }
+                  >
+                    {busy ? (
+                      <Loader2 size={15} className={s.spin} />
+                    ) : (
+                      "Disconnect Google Drive"
+                    )}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
           {!!snapshot.memoryPending && (
             <div role="alert" className={s.inlineError}>
-              Unsaved edits are retained in this tab. Keep it open until a
-              recovery copy is exported and saving works again.
+              Unsaved edits are retained in this tab. Retry saving or export a
+              backup before closing.
               <div className={s.dialogActions}>
                 <button
+                  type="button"
                   className={s.secondary}
                   disabled={busy}
                   onClick={() =>
@@ -653,122 +821,181 @@ export default function NotesActions({
                     }, false)
                   }
                 >
-                  Export pending recovery copy
+                  Export pending backup
                 </button>
                 <button
+                  type="button"
                   className={s.secondary}
                   disabled={busy}
                   onClick={() =>
                     void run(() => library.retryMemoryRecovery(), false)
                   }
                 >
-                  Retry pending saves
+                  Retry saving
                 </button>
               </div>
             </div>
           )}
-          <p className={s.hint}>
-            Local saves and cloud copies are separate. Export an independent
-            copy regularly. Clearing browser storage or losing this device can
-            remove work that has not reached Drive.
-          </p>
-          <div className={s.actionList}>
-            <button
-              disabled={busy}
-              onClick={() => void run(exportSelection, false)}
-            >
-              <Download size={18} />
-              Export entire library
-            </button>
-            <button
-              disabled={busy}
-              onClick={() =>
-                void run(
-                  async () =>
-                    downloadBytes(
-                      await exportLockedNotesDevice(
-                        library.session.ownerId,
-                        library.repository.libraryId,
-                        () => !library.session.signal.aborted
-                      ),
-                      "Sylf encrypted device recovery.sylfdevice.json"
-                    ),
-                  false
-                )
-              }
-            >
-              <Download size={18} />
-              Preserve encrypted device copy
-            </button>
-            <button
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  const controller = new AbortController();
-                  scan.current = controller;
-                  setScanning(true);
-                  setIntegrity("Reading local history…");
-                  try {
-                    const result = await library.repository.inspectIntegrity({
-                      signal: controller.signal,
-                      onProgress: ({ stage, completed, total }) =>
+
+          <details
+            className={s.advancedDetails}
+            open={advancedOpen}
+            onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}
+          >
+            <summary>
+              <ChevronRight size={15} />
+              Advanced &amp; local backup
+            </summary>
+            <div className={s.advancedBody}>
+              <div className={s.actionList}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void run(exportSelection, false)}
+                >
+                  <Download size={16} />
+                  Export library (.sylfnote)
+                </button>
+                {isConnected && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(
+                        async () =>
+                          downloadBytes(
+                            await exportLockedNotesDevice(
+                              library.session.ownerId,
+                              library.repository.libraryId,
+                              () => !library.session.signal.aborted
+                            ),
+                            "Sylf encrypted device recovery.sylfdevice.json"
+                          ),
+                        false
+                      )
+                    }
+                  >
+                    <Download size={16} />
+                    Export encrypted device backup
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      const controller = new AbortController();
+                      scan.current = controller;
+                      setScanning(true);
+                      setIntegrity("Checking local notes…");
+                      try {
+                        const result =
+                          await library.repository.inspectIntegrity({
+                            signal: controller.signal,
+                            onProgress: ({ stage, completed, total }) =>
+                              setIntegrity(
+                                stage === "history"
+                                  ? `Checked ${completed} revisions…`
+                                  : `Verified ${completed} of ${total} items…`
+                              ),
+                          });
                         setIntegrity(
-                          stage === "history"
-                            ? `Read ${completed} retained revisions…`
-                            : `Checked ${completed} of ${total} revision dependencies…`
-                        ),
-                    });
-                    setIntegrity(
-                      result.issues.length
-                        ? `${result.issues.length} source objects need recovery. Keep local data and restore original bytes from Drive or a portable copy.`
-                        : "The retained revisions in this check passed their integrity checks."
-                    );
-                  } catch (error) {
-                    if (!controller.signal.aborted) throw error;
-                    setIntegrity("Check cancelled. No originals were changed.");
-                  } finally {
-                    scan.current = undefined;
-                    setScanning(false);
+                          result.issues.length
+                            ? `${result.issues.length} item(s) need recovery. Restore from Google Drive or an exported backup.`
+                            : "All local notes passed integrity checks."
+                        );
+                      } catch (err) {
+                        if (!controller.signal.aborted) throw err;
+                        setIntegrity("Check cancelled.");
+                      } finally {
+                        scan.current = undefined;
+                        setScanning(false);
+                      }
+                    }, false)
                   }
-                }, false)
-              }
-            >
-              <History size={18} />
-              Check local data
-            </button>
-            {scanning && (
-              <button onClick={() => scan.current?.abort()}>
-                Cancel check
-              </button>
-            )}
-            <button
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  await library.repository.recoverLostJournal();
-                  await library.repository.rebuildCatalog();
-                  await library.refresh();
-                  setIntegrity(
-                    "Local indexes were rebuilt from verified originals. Pending work was retained."
-                  );
-                }, false)
-              }
-            >
-              <RotateCcw size={18} />
-              Rebuild local indexes
-            </button>
-          </div>
-          {integrity && (
-            <p role="status" className={s.hint}>
-              {integrity}
-            </p>
-          )}
-          <p className={s.privacyNote}>
-            This device keeps encrypted note content. Reopening requires an
-            authenticated connection to Sylf. Portable files and your Drive
-            library remain readable; this is not end-to-end encryption.
-          </p>
-        </>
+                >
+                  <History size={16} />
+                  Check local data
+                </button>
+                {scanning && (
+                  <button
+                    type="button"
+                    onClick={() => scan.current?.abort()}
+                  >
+                    Cancel check
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      await library.repository.recoverLostJournal();
+                      await library.repository.rebuildCatalog();
+                      await library.refresh();
+                      setIntegrity("Local index rebuilt.");
+                    }, false)
+                  }
+                >
+                  <RotateCcw size={16} />
+                  Rebuild local index
+                </button>
+              </div>
+              {integrity && (
+                <p role="status" className={s.hint}>
+                  {integrity}
+                </p>
+              )}
+              {!!recoveryInfo?.stages.length && (
+                <div className={s.actionList}>
+                  <p>Retained uploads ({recoveryInfo.stages.length})</p>
+                  {recoveryInfo.stages.slice(0, 100).map((asset) => (
+                    <button
+                      type="button"
+                      key={asset.assetId}
+                      disabled={busy}
+                      onClick={() =>
+                        void run(
+                          async () =>
+                            downloadBytes(
+                              await library.repository.readContent(
+                                asset.content
+                              ),
+                              asset.name || asset.assetId
+                            ),
+                          false
+                        )
+                      }
+                    >
+                      <Download size={15} />
+                      Save original: {asset.name || asset.assetId.slice(0, 12)}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {recoveryInfo?.quota ? (
+                <p className={s.privacyNote}>
+                  Browser storage used:{" "}
+                  {Math.round((recoveryInfo.used || 0) / 1048576)} /{" "}
+                  {Math.round(recoveryInfo.quota / 1048576)} MiB estimated.
+                </p>
+              ) : null}
+              <p className={s.privacyNote}>
+                <a
+                  href="/notes-licenses/notices.txt"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open-source notices
+                </a>{" "}
+                ·{" "}
+                <a href="/notes-licenses/blocknote-0.56.0-source.zip" download>
+                  BlockNote source
+                </a>
+              </p>
+            </div>
+          </details>
+        </div>
       )}
     </NotesDialog>
   );

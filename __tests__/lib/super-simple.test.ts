@@ -23,25 +23,24 @@ describe("parse/serialize", () => {
 });
 
 describe("destinations", () => {
-  it("knows which destinations are simple", () => {
+  it("knows which destinations are simple (including simplified calendar)", () => {
     expect(isSimpleDestination("today")).toBe(true);
+    expect(isSimpleDestination("calendar")).toBe(true);
     expect(isSimpleDestination("sylvie")).toBe(true);
-    expect(isSimpleDestination("calendar")).toBe(false);
     expect(isSimpleDestination("market")).toBe(false);
   });
   it("keeps the normal per-Space order, minus hidden destinations", () => {
-    const opts = { world: true, resources: true, isAdmin: true };
-    expect(simpleDestinationsFor("home", opts).map((d) => d.id)).toEqual(["today", "objectives", "timer", "social"]);
+    const opts = { resources: true, isAdmin: true };
+    expect(simpleDestinationsFor("home", opts).map((d) => d.id)).toEqual(["today", "objectives", "calendar", "timer", "social"]);
     expect(simpleDestinationsFor("workspace", opts).map((d) => d.id)).toEqual(["notes", "sylvie"]);
   });
-  it("leaves Sylf World empty while it is switched off, as in normal mode", () => {
-    expect(simpleDestinationsFor("world", { world: false })).toEqual([]);
-    expect(simpleDestinationsFor("world", { world: true, game: true })).toEqual([]);
+  it("leaves Sylf World's rail empty", () => {
+    expect(simpleDestinationsFor("world")).toEqual([]);
   });
-  it("never includes resources, locker, shop or calendar", () => {
-    const opts = { world: true, resources: true, isAdmin: true };
+  it("never includes resources, locker or market", () => {
+    const opts = { resources: true, isAdmin: true };
     const ids = (["home", "workspace", "world"] as const).flatMap((space) => simpleDestinationsFor(space, opts).map((d) => d.id));
-    for (const hidden of ["resources", "locker", "market", "calendar"]) expect(ids).not.toContain(hidden);
+    for (const hidden of ["resources", "locker", "market"]) expect(ids).not.toContain(hidden);
   });
 });
 

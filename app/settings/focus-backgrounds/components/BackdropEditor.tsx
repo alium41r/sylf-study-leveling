@@ -1,12 +1,40 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Check, ImagePlus } from "lucide-react";
+import { Check, ImagePlus, Monitor, Smartphone } from "lucide-react";
 import { Button, Segmented, TextField } from "@/app/components/aloft/ui";
 import { HubSheet } from "../../components/hub";
-import type { FocusTimerPosition, UserFocusBackgroundClient } from "@/lib/focus-background-types";
+import {
+  normalizeBackdropViewport,
+  type FocusBackgroundViewport,
+  type FocusTimerPosition,
+  type UserFocusBackgroundClient,
+} from "@/lib/focus-background-types";
 import { FocalPicker } from "./FocalPicker";
 import styles from "./Backdrops.module.css";
+
+function validateClientDimensions(
+  width: number,
+  height: number,
+  viewport: FocusBackgroundViewport
+): string | null {
+  if (viewport === "mobile") {
+    if (width < 720 || height < 1280) {
+      return `This image is ${width}×${height}. Mobile backdrops need at least 720×1280 pixels.`;
+    }
+    if (width > 4320 || height > 7680 || width * height > 35_000_000) {
+      return "Use a mobile image up to 4320×7680 pixels and 35 megapixels.";
+    }
+    return null;
+  }
+  if (width < 1280 || height < 720) {
+    return `This image is ${width}×${height}. Desktop backdrops need at least 1280×720 pixels.`;
+  }
+  if (width > 7680 || height > 4320 || width * height > 35_000_000) {
+    return "Use a desktop image up to 7680×4320 pixels and 35 megapixels.";
+  }
+  return null;
+}
 
 const POSITIONS: FocusTimerPosition[] = ["auto", "left", "center", "right"];
 const POSITION_LABELS: Record<FocusTimerPosition, string> = {
@@ -32,13 +60,21 @@ export function broadcastBackdropChange(
 
 export function BackdropEditor({
   background,
+  initialViewport = "desktop",
   onClose,
   onSaved,
+  onViewportSaved,
 }: {
   background?: UserFocusBackgroundClient;
+  initialViewport?: FocusBackgroundViewport;
   onClose: () => void;
   onSaved: (id: number) => Promise<void>;
+  onViewportSaved?: (viewport: FocusBackgroundViewport) => void;
 }) {
+  const existingViewport = background ? normalizeBackdropViewport(background.viewport) : null;
+  const [viewport, setViewport] = useState<FocusBackgroundViewport>(
+    existingViewport ?? initialViewport
+  );
   const [name, setName] = useState(background?.name ?? "");
   const [focalX, setFocalX] = useState(background?.focalX ?? 0.5);
   const [focalY, setFocalY] = useState(background?.focalY ?? 0.5);
@@ -57,6 +93,21 @@ export function BackdropEditor({
   const generation = useRef(0);
   const pendingUrl = useRef<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const viewportRef = useRef<FocusBackgroundViewport>(viewport);
+  useEffect(() => {
+    viewportRef.current = viewport;
+  }, [viewport]);
+
+  const handleViewportChange = (nextViewport: FocusBackgroundViewport) => {
+    setViewport(nextViewport);
+    const activeDims = dimensions ?? (background ? { width: background.width, height: background.height } : null);
+    if (activeDims) {
+      const dimError = validateClientDimensions(activeDims.width, activeDims.height, nextViewport);
+      setError(dimError ?? "");
+    } else {
+      setError("");
+    }
+  };
   useEffect(
     () => () => {
       generation.current++;
@@ -113,12 +164,9 @@ export function BackdropEditor({
       }
       const width = image.naturalWidth,
         height = image.naturalHeight;
-      if (width < 1280 || height < 720) {
-        fail(`This image is ${width}×${height}. Use at least 1280×720 pixels.`);
-        return;
-      }
-      if (width > 7680 || height > 4320 || width * height > 35_000_000) {
-        fail("Use an image up to 7680×4320 pixels and 35 megapixels.");
+      const dimError = validateClientDimensions(width, height, viewportRef.current);
+      if (dimError) {
+        fail(dimError);
         return;
       }
       pendingUrl.current = null;
@@ -148,15 +196,27 @@ export function BackdropEditor({
       setError("Use a name between 2 and 60 characters.");
       return;
     }
+    const activeDims =
+      dimensions ?? (background ? { width: background.width, height: background.height } : null);
+    if (activeDims) {
+      const dimError = validateClientDimensions(activeDims.width, activeDims.height, viewport);
+      if (dimError) {
+        setError(dimError);
+        return;
+      }
+    }
     setBusy(true);
     setError("");
     try {
-      const metadata = {
+      const metadata: Record<string, string | number> = {
         name: trimmed,
         focalX,
         focalY,
         timerPosition: position,
       };
+      if (background && existingViewport !== viewport) {
+        metadata.viewport = viewport;
+      }
       let response: Response;
       if (background)
         response = await fetch(`/api/user/focus-backgrounds/${background.id}`, {
@@ -167,6 +227,7 @@ export function BackdropEditor({
       else {
         const body = new FormData();
         body.append("file", file!);
+        body.append("viewport", viewport);
         for (const [key, value] of Object.entries(metadata))
           body.append(key, String(value));
         response = await fetch("/api/user/focus-backgrounds", {
@@ -183,6 +244,7 @@ export function BackdropEditor({
           "The upload response was incomplete. Please reload your library."
         );
       broadcastBackdropChange("BACKGROUND_UPDATED", id);
+      onViewportSaved?.(viewport);
       await onSaved(id);
       onClose();
     } catch (reason) {
@@ -243,6 +305,20 @@ export function BackdropEditor({
             event.target.value = "";
           }}
         />
+        <div className={styles.editorViewportRow}>
+          <Segmented<FocusBackgroundViewport>
+            label="Viewport"
+            value={viewport}
+            options={[
+              { value: "desktop", label: "Desktop", icon: <Monitor size={14} aria-hidden="true" /> },
+              { value: "mobile", label: "Mobile", icon: <Smartphone size={14} aria-hidden="true" /> },
+            ]}
+            onChange={handleViewportChange}
+          />
+          <span className={styles.editorViewportHint}>
+            {viewport === "mobile" ? "Equips on mobile viewports only" : "Equips on desktop viewports only"}
+          </span>
+        </div>
         {error && (
           <p className={styles.notice} role="alert">
             {error}
@@ -263,7 +339,11 @@ export function BackdropEditor({
           >
             <ImagePlus size={32} strokeWidth={1.4} aria-hidden="true" />
             <strong>{decoding ? "Checking…" : "Choose image"}</strong>
-            <small>JPG · PNG · WebP</small>
+            <small>
+              {viewport === "mobile"
+                ? "9:16 portrait · 720×1280+ · JPG · PNG · WebP"
+                : "16:9 landscape · 1280×720+ · JPG · PNG · WebP"}
+            </small>
           </button>
         ) : (
           <>
@@ -273,6 +353,7 @@ export function BackdropEditor({
               focalX={focalX}
               focalY={focalY}
               position={position}
+              viewport={viewport}
               disabled={busy}
               describedBy="focal-point-coordinates"
               onChange={(x, y) => {

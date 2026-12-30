@@ -9,8 +9,14 @@ import {
   type DocumentView,
   type CloudBinding,
   type LibraryDescriptor,
+  type NotesStorageMode,
 } from "./contracts";
-import { IndexedDbNotesRepository } from "./repository";
+import {
+  IndexedDbNotesRepository,
+  hasIndexedDbDatabase,
+  deleteIndexedDbDatabase,
+  hasEncryptedVaultDatabase,
+} from "./repository";
 import {
   createBrowserNotesSession,
   registerNotesFlush,
@@ -80,6 +86,7 @@ type PageLayers = {
   text: DocumentDescriptor["streams"][number];
   ink: DocumentDescriptor["streams"][number];
 };
+export type { NotesStorageMode };
 export interface NotesCloudConnection {
   descriptor: LibraryDescriptor;
   binding: CloudBinding;
@@ -92,6 +99,8 @@ export interface LibrarySnapshot {
   folders: NotesFolder[];
   ready: boolean;
   syncing: boolean;
+  /** True only while actively uploading pending changes or downloading remote changes (never during silent no-op polls). */
+  transferring?: boolean;
   pending: number;
   error?: string;
   errorCode?: string;
@@ -101,6 +110,8 @@ export interface LibrarySnapshot {
   searchTotal: number;
   searchLimited?: boolean;
   verifiedAt?: string;
+  lastSyncedAt?: string;
+  storageMode?: NotesStorageMode;
   memoryPending?: number;
   localUploads?: number;
   localDrafts?: number;
@@ -110,9 +121,13 @@ export interface LibrarySnapshot {
 }
 export interface NotesAccessInfo {
   configured: boolean;
+  driveConfigured?: boolean;
   notesUrl?: string | null;
   localAccess?: boolean;
   connection: NotesCloudConnection | null;
+}
+export interface NotesBootstrapOptions {
+  allowLocalFallback?: boolean;
 }
 async function derivedId(libraryId: string, label: string) {
   const h = (await digest(new TextEncoder().encode(libraryId + ":" + label)))
@@ -123,6 +138,285 @@ async function derivedId(libraryId: string, label: string) {
   const s = h.join("");
   return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`;
 }
+export const localNotesDatabaseName = (ownerId: string) =>
+  `sylf-notes-local-v1:${ownerId}`;
+export const localNotesLibraryId = (ownerId: string) =>
+  derivedId("sylf-local-library-v1", ownerId);
+async function openLocalRepository(
+  session: NotesSession
+): Promise<IndexedDbNotesRepository> {
+  const ownerId = session.ownerId;
+  const libraryId = await localNotesLibraryId(ownerId);
+  const descriptor: LibraryDescriptor = {
+    format: "sylf-notes",
+    formatVersion: 1,
+    minimumReaderVersion: 1,
+    libraryId,
+    ownerRef: ownerId,
+    bindingGeneration: 1,
+    extensions: {},
+  };
+  const binding: CloudBinding = {
+    provider: "local",
+    accountId: "local",
+    rootId: "local",
+    generation: 1,
+    verifiedAt: new Date(0).toISOString(),
+    probeHash: "0".repeat(64),
+  };
+  const repository = new IndexedDbNotesRepository({
+    session,
+    libraryId,
+    bindingGeneration: 1,
+    databaseName: localNotesDatabaseName(ownerId),
+  });
+  await repository.registerLibrary(descriptor, binding);
+  return repository;
+}
+async function copyLibraryContents(
+  source: IndexedDbNotesRepository,
+  target: IndexedDbNotesRepository,
+  targetCatalog: NotesStream
+): Promise<number> {
+  const sourceCatalogId = await derivedId(source.libraryId, "catalog");
+  const sourceCatalogStreamId = await derivedId(
+    source.libraryId,
+    "catalog-stream"
+  );
+  let copied = 0;
+
+  for (let offset = 0; ; offset += 200) {
+    const rows = await source.catalogPage(offset, 200);
+    for (const { documentId, view } of rows) {
+      if (documentId === sourceCatalogId) continue;
+      for (const asset of view.descriptor.assets) {
+        const bytes = await source.readContent(asset.content);
+        await target.stageAsset(bytes, asset.mediaType, asset.name);
+      }
+      const streamStates: {
+        streamId: string;
+        epoch: number;
+        adapter: string;
+        doc: Y.Doc;
+        bytes: Uint8Array;
+      }[] = [];
+      try {
+        for (const stream of view.descriptor.streams) {
+          const loaded = await source.loadStream(
+            documentId,
+            stream.streamId,
+            stream.epoch,
+            view.heads
+          );
+          streamStates.push({
+            streamId: stream.streamId,
+            epoch: stream.epoch,
+            adapter: stream.adapter,
+            doc: loaded.doc,
+            bytes: Y.encodeStateAsUpdate(loaded.doc),
+          });
+        }
+        const exists = await target.hasDocument(documentId);
+        if (!exists) {
+          const descriptor = structuredClone(view.descriptor);
+          descriptor.libraryId = target.libraryId;
+          const receipt = await target.save({
+            operationId: newId(),
+            documentId,
+            parents: [],
+            descriptor,
+            kind: "create",
+            updates: streamStates.map(({ streamId, epoch, bytes }) => ({
+              streamId,
+              epoch,
+              bytes,
+            })),
+          });
+          if (view.state === "trashed") {
+            await target.save({
+              operationId: newId(),
+              documentId,
+              parents: [receipt.revisionId],
+              descriptor,
+              kind: "tombstone",
+            });
+          }
+          copied++;
+        } else {
+          const targetView = await target.document(documentId);
+          const streamsMatch =
+            targetView.state === "active" &&
+            view.state === "active" &&
+            view.descriptor.streams.every((s) =>
+              targetView.descriptor.streams.some(
+                (ts) =>
+                  ts.streamId === s.streamId &&
+                  ts.epoch === s.epoch &&
+                  ts.adapter === s.adapter
+              )
+            );
+          if (streamsMatch) {
+            const diffs: {
+              streamId: string;
+              epoch: number;
+              bytes: Uint8Array;
+            }[] = [];
+            for (const s of streamStates) {
+              const targetLoaded = await target.loadStream(
+                documentId,
+                s.streamId,
+                s.epoch,
+                targetView.heads
+              );
+              try {
+                const diff = Y.encodeStateAsUpdate(
+                  s.doc,
+                  Y.encodeStateVector(targetLoaded.doc)
+                );
+                if (diff.length > 2) {
+                  diffs.push({
+                    streamId: s.streamId,
+                    epoch: s.epoch,
+                    bytes: diff,
+                  });
+                }
+              } finally {
+                targetLoaded.doc.destroy();
+              }
+            }
+            const metaChanged =
+              targetView.descriptor.title !== view.descriptor.title ||
+              targetView.descriptor.folderId !== view.descriptor.folderId ||
+              targetView.descriptor.subjectId !== view.descriptor.subjectId ||
+              targetView.descriptor.pages.length !==
+                view.descriptor.pages.length;
+            if (diffs.length || metaChanged) {
+              const mergedDescriptor = structuredClone(targetView.descriptor);
+              if (metaChanged) {
+                mergedDescriptor.title = view.descriptor.title;
+                mergedDescriptor.folderId = view.descriptor.folderId;
+                mergedDescriptor.subjectId = view.descriptor.subjectId;
+              }
+              for (const asset of view.descriptor.assets) {
+                if (
+                  !mergedDescriptor.assets.some(
+                    (a) => a.assetId === asset.assetId
+                  )
+                )
+                  mergedDescriptor.assets.push(structuredClone(asset));
+              }
+              await target.save({
+                operationId: newId(),
+                documentId,
+                parents: targetView.heads,
+                descriptor: mergedDescriptor,
+                kind: "edit",
+                updates: diffs,
+              });
+              copied++;
+            }
+          } else {
+            // Preserve divergent edits as a separate copy rather than overwriting or failing.
+            const descriptor = structuredClone(view.descriptor);
+            descriptor.libraryId = target.libraryId;
+            descriptor.documentId = newId();
+            const streamIds = new Map<string, string>();
+            const remappedUpdates: {
+              streamId: string;
+              epoch: number;
+              bytes: Uint8Array;
+            }[] = [];
+            for (const s of descriptor.streams) {
+              const oldId = s.streamId;
+              s.streamId = newId();
+              streamIds.set(oldId, s.streamId);
+              const payload = streamStates.find((item) => item.streamId === oldId);
+              if (payload) {
+                remappedUpdates.push({
+                  streamId: s.streamId,
+                  epoch: s.epoch,
+                  bytes: payload.bytes,
+                });
+              }
+            }
+            descriptor.pages = descriptor.pages.map((page) => ({
+              ...page,
+              pageId: newId(),
+              streamId: streamIds.get(page.streamId) || page.streamId,
+              extensions: {
+                ...page.extensions,
+                ...Object.fromEntries(
+                  ["textStreamId", "inkStreamId"].flatMap((key) =>
+                    typeof page.extensions[key] === "string" &&
+                    streamIds.has(page.extensions[key] as string)
+                      ? [[key, streamIds.get(page.extensions[key] as string)!]]
+                      : []
+                  )
+                ),
+              },
+            }));
+            const receipt = await target.save({
+              operationId: newId(),
+              documentId: descriptor.documentId,
+              parents: [],
+              descriptor,
+              kind: "create",
+              updates: remappedUpdates,
+            });
+            if (view.state === "trashed") {
+              await target.save({
+                operationId: newId(),
+                documentId: descriptor.documentId,
+                parents: [receipt.revisionId],
+                descriptor,
+                kind: "tombstone",
+              });
+            }
+            copied++;
+          }
+        }
+      } finally {
+        for (const s of streamStates) s.doc.destroy();
+      }
+    }
+    if (rows.length < 200) break;
+  }
+
+  for (const asset of await source.pendingAssets()) {
+    const bytes = await source.readContent(asset.content);
+    await target.stageAsset(bytes, asset.mediaType, asset.name);
+  }
+
+  if (await source.hasDocument(sourceCatalogId)) {
+    const catalogView = await source.document(sourceCatalogId);
+    const loaded = await source.loadStream(
+      sourceCatalogId,
+      sourceCatalogStreamId,
+      1,
+      catalogView.heads
+    );
+    try {
+      const targetFolders = targetCatalog.doc.getMap("folders");
+      for (const [key, value] of loaded.doc.getMap("folders").entries()) {
+        if (!targetFolders.has(key)) targetFolders.set(key, value);
+      }
+      const targetPrefs = targetCatalog.doc.getMap("preferences");
+      const sourcePref = loaded.doc.getMap("preferences").get("notes");
+      if (sourcePref !== undefined && !targetPrefs.has("notes")) {
+        targetPrefs.set("notes", sourcePref);
+      }
+      const targetResume = targetCatalog.doc.getMap("resume");
+      for (const [docId, pos] of loaded.doc.getMap("resume").entries()) {
+        if (!targetResume.has(docId)) targetResume.set(docId, pos);
+      }
+    } finally {
+      loaded.doc.destroy();
+    }
+    await targetCatalog.flush();
+  }
+
+  return copied;
+}
 const errorText = (error: unknown) =>
   error instanceof Error
     ? error.message
@@ -132,9 +426,11 @@ const errorText = (error: unknown) =>
 export class NotesLibrary {
   readonly repository: IndexedDbNotesRepository;
   readonly session: NotesSession;
-  private readonly transport: GoogleDriveTransport;
-  private readonly syncEngine: NotesSynchronizer;
-  private readonly publications: DrivePublications;
+  readonly storageMode: NotesStorageMode;
+  readonly connection: NotesCloudConnection | null;
+  private readonly transport?: GoogleDriveTransport;
+  private readonly syncEngine?: NotesSynchronizer;
+  private readonly publications?: DrivePublications;
   private readonly listeners = new Set<() => void>();
   private readonly active = new Set<NotesStream>();
   private readonly documentWrites = new Map<string, Promise<unknown>>();
@@ -174,13 +470,16 @@ export class NotesLibrary {
     folders: [],
     ready: false,
     syncing: false,
+    transferring: false,
     pending: 0,
     searchIndexed: 0,
     searchTotal: 0,
+    storageMode: "google-drive",
   };
   private timer?: ReturnType<typeof setInterval>;
   private refreshTimer?: ReturnType<typeof setTimeout>;
   private syncing?: Promise<void>;
+  private adoptingLocal?: Promise<void>;
   private verifiedListing = -1;
   private retryAfterAt = 0;
   private needsReconnect = false;
@@ -198,25 +497,38 @@ export class NotesLibrary {
     { heads: string; draft: boolean }
   >();
   private constructor(
-    readonly connection: NotesCloudConnection,
+    connection: NotesCloudConnection | null,
     repository: IndexedDbNotesRepository
   ) {
     this.repository = repository;
     this.session = repository.session;
-    this.transport = new GoogleDriveTransport(
-      {
-        ownerId: this.session.ownerId,
-        libraryId: connection.descriptor.libraryId,
-        bindingGeneration: connection.binding.generation,
-        provider: "google-drive",
-        accountId: connection.binding.accountId,
-        rootId: connection.binding.rootId,
-      },
-      this.session,
-      (hash) => repository.readObject(hash)
-    );
-    this.syncEngine = new NotesSynchronizer(repository, this.transport);
-    this.publications = new DrivePublications(repository);
+    this.connection = connection;
+    this.storageMode =
+      connection && connection.binding.provider !== "local"
+        ? "google-drive"
+        : "local";
+    this.snapshotValue.storageMode = this.storageMode;
+    if (this.storageMode === "google-drive" && connection) {
+      this.transport = new GoogleDriveTransport(
+        {
+          ownerId: this.session.ownerId,
+          libraryId: connection.descriptor.libraryId,
+          bindingGeneration: connection.binding.generation,
+          provider: "google-drive",
+          accountId: connection.binding.accountId,
+          rootId: connection.binding.rootId,
+        },
+        this.session,
+        (hash) => repository.readObject(hash)
+      );
+      this.syncEngine = new NotesSynchronizer(repository, this.transport);
+      this.publications = new DrivePublications(repository);
+      if (connection.status === "RECONNECT") {
+        this.needsReconnect = true;
+        this.snapshotValue.error = "AUTH";
+        this.snapshotValue.errorCode = "AUTH";
+      }
+    }
     this.unlistenRecovery = observeNotesRecovery((ownerId, libraryId) => {
       if (
         !this.closed &&
@@ -232,18 +544,54 @@ export class NotesLibrary {
     });
     this.unlisten = repository.subscribe(() => {
       if (!this.syncing) this.lastEdit = Date.now();
-      const changed =
-        !this.snapshotValue.pending || !!this.snapshotValue.verifiedAt;
-      this.snapshotValue.pending = Math.max(1, this.snapshotValue.pending);
-      this.snapshotValue.verifiedAt = undefined;
-      if (changed) this.emit();
+      if (this.storageMode === "google-drive") {
+        const changed =
+          !this.snapshotValue.pending || !!this.snapshotValue.verifiedAt;
+        this.snapshotValue.pending = Math.max(1, this.snapshotValue.pending);
+        this.snapshotValue.verifiedAt = undefined;
+        if (changed) this.emit();
+      }
       if (this.refreshTimer) clearTimeout(this.refreshTimer);
+      const delay = this.active.size > 0 ? 1500 : 700;
       this.refreshTimer = setTimeout(
         () => void this.refresh().catch((error) => this.setError(error)),
-        700
+        delay
       );
     });
     this.session.onClose(() => this.close());
+  }
+  static async openLocal(
+    ownerId: string,
+    guard: () => boolean
+  ): Promise<NotesLibrary> {
+    const session = createBrowserNotesSession(ownerId, guard);
+    try {
+      return await this.openLocalWithSession(session);
+    } catch (error) {
+      session.close();
+      throw error;
+    }
+  }
+  private static async openLocalWithSession(
+    session: NotesSession
+  ): Promise<NotesLibrary> {
+    const repository = await openLocalRepository(session);
+    let recoveryError: unknown;
+    try {
+      await recoverUnacknowledged(repository);
+    } catch (error) {
+      session.assert();
+      recoveryError = error;
+    }
+    const library = new NotesLibrary(null, repository);
+    await library.initialize(false);
+    library.snapshotValue.memoryPending =
+      retainedNotesRecovery(repository).length;
+    if (recoveryError)
+      library.setError(
+        "Unacknowledged edits are retained in this tab. Export their recovery copy or retry saving before closing it."
+      );
+    return library;
   }
   static async unlock(
     ownerId: string,
@@ -260,14 +608,16 @@ export class NotesLibrary {
     guard: () => boolean,
     repairHeader: boolean,
     onAccess: (access: NotesAccessInfo) => boolean,
-    onEmptyDevice?: () => boolean
+    onEmptyDevice?: () => boolean,
+    options?: NotesBootstrapOptions
   ): Promise<NotesLibrary | undefined> {
     return this.unlockInternal(
       ownerId,
       guard,
       repairHeader,
       onAccess,
-      onEmptyDevice
+      onEmptyDevice,
+      options
     );
   }
   private static async unlockInternal(
@@ -275,36 +625,75 @@ export class NotesLibrary {
     guard: () => boolean,
     repairHeader: boolean,
     onAccess?: (access: NotesAccessInfo) => boolean,
-    onEmptyDevice?: () => boolean
+    onEmptyDevice?: () => boolean,
+    options?: NotesBootstrapOptions
   ): Promise<NotesLibrary | undefined> {
     const session = createBrowserNotesSession(ownerId, guard);
+    const allowLocal = options?.allowLocalFallback === true;
     try {
-      const raw = await (
-        await notesRequest(
-          `/api/notes/unlock?${new URLSearchParams({ ...(repairHeader ? { verify: "1" } : {}), ...(onAccess ? { bootstrap: "1" } : {}) })}`,
-          {
-            method: "POST",
-            signal: AbortSignal.any([
-              session.signal,
-              AbortSignal.timeout(15000),
-            ]),
+      let raw: Record<string, unknown>;
+      try {
+        raw = await (
+          await notesRequest(
+            `/api/notes/unlock?${new URLSearchParams({ ...(repairHeader ? { verify: "1" } : {}), ...(onAccess ? { bootstrap: "1" } : {}) })}`,
+            {
+              method: "POST",
+              signal: AbortSignal.any([
+                session.signal,
+                AbortSignal.timeout(15000),
+              ]),
+            }
+          )
+        ).json();
+      } catch (error) {
+        session.assert();
+        // If the network is unreachable and the user is in local-first mode
+        // (no encrypted Drive vault on this device, or local DB already exists),
+        // open local browser storage instead of blocking Notes.
+        const isNetworkFailure =
+          error instanceof TransportError && error.code === "NETWORK";
+        const isTimeout = error instanceof Error && error.name === "TimeoutError";
+        if (allowLocal && (isNetworkFailure || isTimeout)) {
+          const hasLocal = await hasIndexedDbDatabase(
+            localNotesDatabaseName(ownerId)
+          );
+          const hasVault = await hasEncryptedVaultDatabase(ownerId);
+          if (hasLocal || !hasVault) {
+            onAccess?.({
+              configured: false,
+              driveConfigured: false,
+              notesUrl: null,
+              localAccess: true,
+              connection: null,
+            });
+            return await this.openLocalWithSession(session);
           }
-        )
-      ).json();
+        }
+        throw error;
+      }
       session.assert();
       if (onAccess) {
         // The raw fallback supports an older broker during an atomic rollout.
-        const access = raw.access || {
+        const access = (raw.access as NotesAccessInfo | undefined) || {
           configured: true,
+          driveConfigured: true,
           localAccess: true,
-          connection: raw.descriptor ? raw : null,
+          connection: raw.descriptor
+            ? (raw as unknown as NotesCloudConnection)
+            : null,
         };
-        if (!onAccess(access) || !raw.descriptor) {
+        const proceedWithDrive = onAccess(access);
+        if (!proceedWithDrive || !raw.descriptor) {
+          if (allowLocal && !access.connection) {
+            return await this.openLocalWithSession(session);
+          }
           session.close();
           return;
         }
       }
-      if (raw.descriptor?.ownerRef !== ownerId)
+      const descriptor = raw.descriptor as LibraryDescriptor | undefined;
+      const binding = raw.binding as CloudBinding;
+      if (descriptor?.ownerRef !== ownerId)
         throw new NotesError(
           "OWNERSHIP",
           "Notes belongs to another signed-in user."
@@ -315,15 +704,15 @@ export class NotesLibrary {
       delete raw.vaultKey;
       const cipher = await createNotesVault(
         key,
-        JSON.stringify([ownerId, raw.descriptor.libraryId]),
+        JSON.stringify([ownerId, descriptor.libraryId]),
         session
       );
       const repository = new IndexedDbNotesRepository({
         session,
-        libraryId: raw.descriptor.libraryId,
-        bindingGeneration: raw.binding.generation,
+        libraryId: descriptor.libraryId,
+        bindingGeneration: binding.generation,
         cipher,
-        databaseName: `sylf-notes-vault-v1:${ownerId}:${raw.descriptor.libraryId}`,
+        databaseName: `sylf-notes-vault-v1:${ownerId}:${descriptor.libraryId}`,
       });
       if (repairHeader) {
         if (!raw.headerVerified)
@@ -331,8 +720,8 @@ export class NotesLibrary {
             "OWNERSHIP",
             "Original cloud header verification is required."
           );
-        await repository.repairLibraryHeader(raw.descriptor, raw.binding);
-      } else await repository.registerLibrary(raw.descriptor, raw.binding);
+        await repository.repairLibraryHeader(descriptor, binding);
+      } else await repository.registerLibrary(descriptor, binding);
       let recoveryError: unknown;
       try {
         await recoverUnacknowledged(repository);
@@ -340,8 +729,12 @@ export class NotesLibrary {
         session.assert();
         recoveryError = error;
       }
+      const hasPendingLocalNotes = await hasIndexedDbDatabase(
+        localNotesDatabaseName(ownerId)
+      );
       if (
         onEmptyDevice &&
+        !hasPendingLocalNotes &&
         !retainedNotesRecovery(repository).length &&
         !(await repository.hasLocalData()) &&
         !onEmptyDevice()
@@ -350,7 +743,10 @@ export class NotesLibrary {
         session.close();
         return;
       }
-      const library = new NotesLibrary(raw, repository);
+      const library = new NotesLibrary(
+        raw as unknown as NotesCloudConnection,
+        repository
+      );
       await library.initialize(true);
       library.snapshotValue.memoryPending =
         retainedNotesRecovery(repository).length;
@@ -370,12 +766,102 @@ export class NotesLibrary {
   }
   /** Internal qualification supplies a real repository with synthetic provisioning; production uses unlock(). */
   static async fromRepository(
-    connection: NotesCloudConnection,
+    connection: NotesCloudConnection | null,
     repository: IndexedDbNotesRepository
   ): Promise<NotesLibrary> {
     const library = new NotesLibrary(connection, repository);
     await library.initialize();
     return library;
+  }
+  private async adoptPendingLocalLibrary(): Promise<void> {
+    if (this.storageMode !== "google-drive" || !this.catalog) return;
+    if (this.adoptingLocal) return this.adoptingLocal;
+    const ownerId = this.session.ownerId;
+    const localDbName = localNotesDatabaseName(ownerId);
+    if (!(await hasIndexedDbDatabase(localDbName))) return;
+    this.adoptingLocal = (async () => {
+      const localRepo = await openLocalRepository(this.session);
+      try {
+        if (await localRepo.hasLocalData()) {
+          await copyLibraryContents(localRepo, this.repository, this.catalog!);
+          await this.refresh();
+        }
+      } finally {
+        localRepo.close();
+      }
+      await deleteIndexedDbDatabase(localDbName);
+    })().finally(() => {
+      this.adoptingLocal = undefined;
+    });
+    return this.adoptingLocal;
+  }
+  /**
+   * Safely disconnect Google Drive: flush editors, copy all current notes/folders/assets
+   * into the owner's local browser database, then mark Drive disconnected on the server.
+   */
+  async disconnectDrive(): Promise<void> {
+    this.session.assert();
+    if (this.storageMode !== "google-drive") return;
+    await this.flushEditors();
+    await this.catalog?.flush();
+    const localRepo = await openLocalRepository(this.session);
+    let localCatalog: NotesStream | undefined;
+    try {
+      const localCatalogId = await derivedId(localRepo.libraryId, "catalog");
+      const localCatalogStreamId = await derivedId(
+        localRepo.libraryId,
+        "catalog-stream"
+      );
+      if (!(await localRepo.hasDocument(localCatalogId))) {
+        const descriptor = this.descriptor(
+          localCatalogId,
+          localCatalogStreamId,
+          "Library organization",
+          "flow"
+        );
+        descriptor.libraryId = localRepo.libraryId;
+        descriptor.streams[0].adapter = "sylf-library/1";
+        descriptor.streams[0].projection = { root: "folders", type: "map" };
+        descriptor.extensions = { sylfInternal: "library-v1" };
+        const doc = new Y.Doc();
+        try {
+          await localRepo.save({
+            operationId: newId(),
+            documentId: localCatalogId,
+            parents: [],
+            descriptor,
+            kind: "create",
+            updates: [
+              {
+                streamId: localCatalogStreamId,
+                epoch: 1,
+                bytes: Y.encodeStateAsUpdate(doc),
+              },
+            ],
+          });
+        } finally {
+          doc.destroy();
+        }
+      }
+      localCatalog = await NotesStream.open(
+        localRepo,
+        localCatalogId,
+        localCatalogStreamId,
+        1,
+        { deferRecovery: true }
+      );
+      await copyLibraryContents(this.repository, localRepo, localCatalog);
+      await localCatalog.flush();
+    } finally {
+      localCatalog?.close();
+      localRepo.close();
+    }
+    await notesRequest("/api/notes/connection", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "disconnect" }),
+      signal: this.session.signal,
+    });
   }
   private async initialize(progressive = false) {
     this.catalogId = await derivedId(this.repository.libraryId, "catalog");
@@ -383,6 +869,24 @@ export class NotesLibrary {
       this.repository.libraryId,
       "catalog-stream"
     );
+    if (this.storageMode === "local") {
+      await this.ensureCatalog();
+      this.snapshotValue.localReady = true;
+      this.snapshotValue.restorePending = false;
+      this.snapshotValue.catalogComplete = true;
+      this.snapshotValue.syncing = false;
+      this.snapshotValue.transferring = false;
+      this.snapshotValue.pending = 0;
+      await this.refresh();
+      this.session.assert();
+      if (
+        typeof document !== "undefined" &&
+        typeof document.addEventListener === "function"
+      )
+        document.addEventListener("visibilitychange", this.visibility);
+      void navigator.storage?.persist?.().catch(() => {});
+      return;
+    }
     const localCatalog =
       progressive && (await this.repository.hasDocument(this.catalogId));
     if (progressive) this.snapshotValue.restorePending = !localCatalog;
@@ -396,6 +900,7 @@ export class NotesLibrary {
         await this.repository.document(this.catalogId);
         await this.openCatalog();
         this.snapshotValue.ready = true;
+        await this.adoptPendingLocalLibrary();
         await this.refresh();
       } catch (error) {
         if (!(error instanceof NotesError) || error.code !== "NOT_FOUND")
@@ -407,20 +912,25 @@ export class NotesLibrary {
         // A failed local replay must not permanently poison explicit recovery.
         this.catalogStartup = undefined;
       });
-      void this.catalogStartup
-        .then(() => this.synchronize())
-        .catch((error) => {
-          if (!this.closed) this.setError(error);
-        });
+      if (!this.needsReconnect) {
+        void this.catalogStartup
+          .then(() => this.synchronize())
+          .catch((error) => {
+            if (!this.closed) this.setError(error);
+          });
+      }
     } else {
       await startCatalog();
-      if (this.snapshotValue.ready)
-        void this.synchronize().catch((error) => this.setError(error));
-      else await this.synchronize().catch((error) => this.setError(error));
+      if (!this.needsReconnect) {
+        if (this.snapshotValue.ready)
+          void this.synchronize().catch((error) => this.setError(error));
+        else await this.synchronize().catch((error) => this.setError(error));
+      }
     }
     this.session.assert();
     this.timer = setInterval(() => {
       if (
+        !this.needsReconnect &&
         automaticSyncDue(
           Date.now(),
           this.lastEdit,
@@ -440,12 +950,13 @@ export class NotesLibrary {
     void navigator.storage?.persist?.().catch(() => {});
   }
   private online = () => {
+    if (this.storageMode !== "google-drive" || this.needsReconnect) return;
     if (
       automaticSyncDue(
         Date.now(),
         this.lastEdit,
         this.lastCloud,
-        this.snapshotValue.pending > 0
+        this.snapshotValue.pending > (this.snapshotValue.localDrafts || 0)
       )
     )
       this.requestCloudSync();
@@ -453,13 +964,26 @@ export class NotesLibrary {
   private visibility = () => {
     if (document.visibilityState === "hidden") {
       void this.flushEditors()
-        .then(() => this.requestCloudSync())
+        .then(() => {
+          if (
+            this.storageMode === "google-drive" &&
+            !this.needsReconnect &&
+            this.snapshotValue.pending > (this.snapshotValue.localDrafts || 0)
+          ) {
+            this.requestCloudSync();
+          }
+        })
         .catch((error) => this.setError(error));
     }
   };
   requestCloudSync() {
-    if (!this.closed)
-      void this.synchronize().catch((error) => this.setError(error));
+    if (
+      this.closed ||
+      this.storageMode !== "google-drive" ||
+      this.needsReconnect
+    )
+      return;
+    void this.synchronize().catch((error) => this.setError(error));
   }
   recoverySnapshots() {
     this.session.assert();
@@ -544,6 +1068,7 @@ export class NotesLibrary {
     }
     await this.openCatalog();
     this.snapshotValue.ready = true;
+    this.snapshotValue.localReady = true;
   }
   private descriptor(
     documentId: string,
@@ -620,19 +1145,28 @@ export class NotesLibrary {
   }
   async synchronize(): Promise<void> {
     if (this.catalogStartup) await this.catalogStartup;
+    if (this.storageMode !== "google-drive" || !this.syncEngine || !this.transport)
+      return;
     if (this.syncing) return this.syncing;
     this.session.assert();
     if (this.needsReconnect || Date.now() < this.retryAfterAt) return;
+    const syncEngine = this.syncEngine;
+    const transport = this.transport;
+    const publications = this.publications;
+    const connection = this.connection!;
     this.syncing = (async () => {
       this.session.assert();
       this.snapshotValue.syncing = true;
+      const coldRestore = !this.snapshotValue.localReady;
+      if (coldRestore) this.snapshotValue.transferring = true;
       this.emit();
       try {
         if (!navigator.onLine)
           throw new Error(
             "Offline. Changes save on this device and will sync when you reconnect."
           );
-        await this.syncEngine.pull("primary", 100, async () => {
+        const beforeNotesCount = this.snapshotValue.notes.length;
+        await syncEngine.pull("primary", 100, async () => {
           if (
             !this.catalog &&
             (await this.repository.hasDocument(this.catalogId))
@@ -646,17 +1180,25 @@ export class NotesLibrary {
           ) {
             await this.refresh(true);
           }
+          if (
+            !this.snapshotValue.transferring &&
+            this.snapshotValue.notes.length !== beforeNotesCount
+          ) {
+            this.snapshotValue.transferring = true;
+          }
           this.snapshotValue.localReady =
             !!this.catalog || this.snapshotValue.notes.length > 0;
           this.emit();
         });
-        if (this.syncEngine.downloadIncomplete)
+        if (syncEngine.downloadIncomplete)
           throw new NotesError(
             "LIMIT",
             "Drive discovery is still catching up. Notes will continue scanning; local originals are retained."
           );
         this.snapshotValue.restorePending = false;
         await this.ensureCatalog();
+        this.snapshotValue.localReady = true;
+        await this.adoptPendingLocalLibrary();
         await this.catalog!.flush();
         await this.refresh();
         const revisions = await this.repository.listRevisions();
@@ -694,9 +1236,16 @@ export class NotesLibrary {
         this.snapshotValue.localDrafts = jobs.filter(
           (j) => j.state !== "verified" && excluded.has(j.id)
         ).length;
+        const eligiblePending = jobs.filter(
+          (j) => j.state !== "verified" && !excluded.has(j.id)
+        ).length;
+        if (eligiblePending > 0 && !this.snapshotValue.transferring) {
+          this.snapshotValue.transferring = true;
+          this.emit();
+        }
         const publishStarted = Date.now();
         for (let batch = 0; batch < 5; batch++) {
-          const published = await this.syncEngine.publish(100, excluded);
+          const published = await syncEngine.publish(100, excluded);
           this.session.assert();
           if (
             published < 100 ||
@@ -706,16 +1255,16 @@ export class NotesLibrary {
             break;
           await new Promise((resolve) => setTimeout(resolve, 0));
         }
-        if (this.verifiedListing !== this.transport.listingVersion) {
-          await this.syncEngine.verifyAcknowledged();
-          this.verifiedListing = this.transport.listingVersion;
+        if (this.verifiedListing !== transport.listingVersion) {
+          await syncEngine.verifyAcknowledged();
+          this.verifiedListing = transport.listingVersion;
         }
         const pending = (await this.repository.jobs()).filter(
           (j) => j.state !== "verified"
         ).length;
         this.snapshotValue.pending = pending;
         if (
-          this.connection.driveLayoutVersion === 1 &&
+          connection.driveLayoutVersion === 1 &&
           pending === excluded.size
         ) {
           await notesRequest("/api/notes/drive", {
@@ -723,14 +1272,14 @@ export class NotesLibrary {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               action: "organize",
-              duplicateHashes: this.transport.duplicatePackHashes(),
+              duplicateHashes: transport.duplicatePackHashes(),
             }),
             signal: this.session.signal,
           });
           for (const note of this.snapshotValue.notes) {
             if (this.lastEdit > publishStarted) break;
             if (!emptyDrafts.has(note.id))
-              await this.publications.publish(
+              await publications?.publish(
                 note,
                 this.snapshotValue.folders,
                 {
@@ -745,7 +1294,9 @@ export class NotesLibrary {
         this.snapshotValue.errorCode = undefined;
         this.snapshotValue.cloudErrorSince = undefined;
         this.snapshotValue.backupDelayed = false;
-        if (!pending) this.snapshotValue.verifiedAt = new Date().toISOString();
+        const nowIso = new Date().toISOString();
+        this.snapshotValue.lastSyncedAt = nowIso;
+        if (!pending) this.snapshotValue.verifiedAt = nowIso;
         this.lastCloud = Date.now();
         await this.refresh();
       } catch (error) {
@@ -762,6 +1313,7 @@ export class NotesLibrary {
         if (!this.closed) {
           this.lastCloud = Date.now();
           this.snapshotValue.syncing = false;
+          this.snapshotValue.transferring = false;
           this.snapshotValue.pending = (await this.repository.jobs()).filter(
             (j) => j.state !== "verified"
           ).length;
@@ -774,6 +1326,7 @@ export class NotesLibrary {
     return this.syncing;
   }
   async retrySync() {
+    if (this.storageMode !== "google-drive") return;
     this.needsReconnect = false;
     if (this.snapshotValue.errorCode !== "THROTTLE") this.retryAfterAt = 0;
     await this.repository.resumeBlockedJobs();
@@ -840,9 +1393,11 @@ export class NotesLibrary {
             recovered: projected.recovered.includes(op.folderId),
           }));
       }
-      this.snapshotValue.pending = (await this.repository.jobs()).filter(
-        (j) => j.state !== "verified"
-      ).length;
+      this.snapshotValue.pending =
+        this.storageMode === "google-drive"
+          ? (await this.repository.jobs()).filter((j) => j.state !== "verified")
+              .length
+          : 0;
       this.snapshotValue.searchTotal = summaries.length;
       this.snapshotValue.memoryPending = this.unacknowledgedRecoveryCount();
       this.snapshotValue.localUploads = (
@@ -2111,15 +2666,17 @@ export class NotesLibrary {
     this.imageResolvers.clear();
     this.indexedHeads.clear();
     this.draftHeads.clear();
-    this.publications.clear();
+    this.publications?.clear();
     this.snapshotValue = {
       notes: [],
       folders: [],
       ready: false,
       syncing: false,
+      transferring: false,
       pending: 0,
       searchIndexed: 0,
       searchTotal: 0,
+      storageMode: this.storageMode,
     };
     for (const listener of this.listeners) {
       try {

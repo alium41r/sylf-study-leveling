@@ -771,7 +771,10 @@ function layoutReading(syllabus: Syllabus, days: Days, prefix: string, pacing: P
 
 /** The exam path: revise and practise each topic, mixed reviews, timed papers with corrections, the final review. */
 function layoutExam(syllabus: Syllabus, days: { dates: string[]; capacity: number[] }, prefix: string, pacing: Pacing = NO_PACING): { planned: Planned[]; compressed: boolean; quick?: boolean } {
-  const units = syllabus.units.filter((u) => u.included);
+  const included = syllabus.units.filter((u) => u.included);
+  // Front-load weak topics during exam revision so they receive full widening-gap spaced practice while preserving syllabus order within each tier.
+  const tier = (c: Confidence | null) => (c === "weak" ? 0 : c === "strong" ? 2 : 1);
+  const units = [...included].sort((a, b) => tier(a.confidence) - tier(b.confidence));
   const N = days.dates.length;
   const planned: Planned[] = [];
   if (!units.length || !N) return { planned, compressed: false };
@@ -925,8 +928,10 @@ export function compileStudyPath(model: WorkModel, goalKey: string, snapshot: Pl
     // The nearest fitting size (the larger on a tie), so a 55-minute session becomes an hour rather than half of one. The final review stays light.
     const nearest = [...fits].sort((a, b) => Math.abs(a - p.minutes) - Math.abs(b - p.minutes) || b - a)[0];
     const minutes = !dayLimit ? p.minutes : p.role === "paper" ? sitting(p) : p.role === "final" ? fits.filter((x) => x <= p.minutes).sort((a, b) => b - a)[0] ?? fits[fits.length - 1] : nearest ?? Math.min(p.minutes, dayLimit);
+    const strongStudy = (p.role === "revise" || p.role === "learn") && p.units[0]?.confidence === "strong";
+    const strongCapped = strongStudy ? Math.min(minutes, 30) : minutes;
     const whole = p.role === "paper" || Boolean(dayLimit);
-    const sizes = normalizeSizes([minutes, round5(minutes * 1.25)], whole ? [minutes, minutes, minutes] : [Math.min(minutes, 30), minutes, Math.max(minutes, 60)]);
+    const sizes = normalizeSizes([strongCapped, round5(strongCapped * 1.25)], whole ? [strongCapped, strongCapped, strongCapped] : [Math.min(strongCapped, 30), strongCapped, Math.max(strongCapped, 60)]);
     const earliest = dateAt(p.from);
     let due = dateAt(p.to);
     if (goal.due && due >= goal.due) due = addDays(goal.due, -1) >= snapshot.today ? addDays(goal.due, -1) : goal.due;
@@ -937,9 +942,9 @@ export function compileStudyPath(model: WorkModel, goalKey: string, snapshot: Pl
     const firstStep = first < 2 && !before ? firstStepFor(p) : before?.firstStep ?? null;
     first++;
     const fresh: WorkItem = {
-      key: p.key, goal: goal.key, title: p.title, kind: shape.kind, subject: goal.subject, topics,
+      key: p.key, goal: goal.key, title: p.title, kind: strongStudy ? "review" : shape.kind, subject: goal.subject, topics,
       est: sizes.est, chunk: sizes.chunk, earliest: earliest > snapshot.today ? earliest : null, due: due >= snapshot.today ? due : null, after: p.after.filter((k) => wanted.has(k)),
-      load: p.role === "revise" && p.units[0]?.confidence === "strong" ? 2 : shape.load, method: p.role === "revise" && p.units[0]?.confidence === "strong" ? "retrieval" : shape.method,
+      load: strongStudy ? 2 : shape.load, method: strongStudy ? "retrieval" : shape.method,
       source, confidence: syllabus.source === "catalog" ? 0.9 : 0.75, done: 0, status: "open", questId: null, firstStep, note: NOTE[p.role] ?? null, details,
     };
     if (!before) { next.items.push(fresh); continue; }
@@ -1174,29 +1179,79 @@ export function normalizeSyllabus(raw: { source: Syllabus["source"]; ref?: strin
 }
 
 /**
- * Reads a topic list the student typed: one topic a line (optionally "Topic: point; point"), or "Topics: a, b, c", or a chapter range such as
- * "chapters 1 to 5". Returns nothing when the text does not look like a list, so free-form notes are never mistaken for topics.
+ * Reads a topic list the student typed: one topic a line (optionally "Topic: point; point" or indented sub-bullets under a heading),
+ * or "Topics: a, b, c", or a numbered range such as "chapters 1 to 5" / "units 1-8" / "modules 1-6".
+ * Returns nothing when the text does not look like a list, so free-form notes are never mistaken for topics.
  */
 export function parseTopicList(text: string | null | undefined): { title: string; points: string[] }[] {
   if (!text) return [];
-  const range = /\bchapters?\s*(\d{1,2})\s*(?:-|–|to|through)\s*(\d{1,2})\b/i.exec(text);
+  const RANGE_SINGULAR: Record<string, string> = {
+    chapter: "Chapter", chapters: "Chapter", unit: "Unit", units: "Unit", topic: "Topic", topics: "Topic",
+    section: "Section", sections: "Section", paper: "Paper", papers: "Paper", module: "Module", modules: "Module",
+    part: "Part", parts: "Part", week: "Week", weeks: "Week", lesson: "Lesson", lessons: "Lesson",
+  };
+  const range = /^\s*(chapters?|units?|topics?|sections?|papers?|modules?|parts?|weeks?|lessons?)\s*(\d{1,3})\s*(?:-|–|to|through)\s*(\d{1,3})\s*$/i.exec(text.trim())
+    ?? /\b(chapters?|units?|modules?|weeks?|lessons?)\s*(\d{1,2})\s*(?:-|–|to|through)\s*(\d{1,2})\b(?!\s+(?:review|recap|summary|overview))/i.exec(text);
   if (range) {
-    const a = Number(range[1]); const b = Number(range[2]);
-    if (b >= a && b - a < 40) return Array.from({ length: b - a + 1 }, (_, i) => ({ title: `Chapter ${a + i}`, points: [] }));
+    const noun = RANGE_SINGULAR[range[1].toLowerCase()] ?? "Chapter";
+    const a = Number(range[2]); const b = Number(range[3]);
+    if (a >= 1 && b >= a && b - a < 40) return Array.from({ length: b - a + 1 }, (_, i) => ({ title: `${noun} ${a + i}`, points: [] }));
   }
   const labelled = /\b(?:topics?|chapters?|units?)\s*(?:are|include|covered)?\s*[:\-–]\s*([^\n]+)/i.exec(text);
   const split = (line: string) => {
     const [head, rest] = line.split(/\s*[:–—]\s+|\s+-\s+/, 2);
-    return { title: shortTitle(cleanTitle(head.replace(/^[-*•\d.)\s]+/, "")), TOPIC_TITLE), points: rest ? rest.split(/\s*[;,]\s*/).map((p) => shortPoint(cleanTitle(p))).filter(Boolean).slice(0, 8) : [] };
+    return { title: shortTitle(cleanTitle(head.replace(/^(?:#{1,4}\s+|[-*•\d.)\s]+)/, "")), TOPIC_TITLE), points: rest ? rest.split(/\s*[;,]\s*/).map((p) => shortPoint(cleanTitle(p))).filter(Boolean).slice(0, 8) : [] };
   };
   if (labelled) {
     const parts = labelled[1].split(/\s*(?:,|;|\band\b)\s*/i).map((p) => p.trim()).filter((p) => p.length >= 2 && p.length <= 60);
     if (parts.length >= 2) return parts.slice(0, 40).map((p) => ({ title: shortTitle(cleanTitle(p), TOPIC_TITLE), points: [] }));
   }
-  const lines = text.split(/\n+/).map((l) => l.trim()).filter(Boolean);
+  const rawLines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  // Preserve parent -> indented sub-bullet hierarchy when students paste outlines or markdown headings.
+  const nested: { title: string; points: string[] }[] = [];
+  const baseIndent = rawLines.reduce((min, l) => Math.min(min, l.search(/\S/)), Infinity);
+  const hasHierarchy = rawLines.some((l) => l.search(/\S/) >= baseIndent + 2) || rawLines.some((l) => /^#{1,3}\s+/.test(l.trim()));
+  if (hasHierarchy && rawLines.length >= 2) {
+    for (const raw of rawLines) {
+      const indent = raw.search(/\S/);
+      const trimmed = raw.trim();
+      const isHeading = /^#{1,3}\s+/.test(trimmed);
+      const isChild = !isHeading && (indent >= baseIndent + 2 || (nested.length > 0 && /^[-*•]\s+/.test(trimmed) && rawLines.some((l) => /^#{1,3}\s+/.test(l.trim()))));
+      if (isChild && nested.length > 0) {
+        const pt = shortPoint(cleanTitle(trimmed.replace(/^[-*•\d.)\s]+/, "")));
+        if (pt && nested[nested.length - 1].points.length < 8) nested[nested.length - 1].points.push(pt);
+        continue;
+      }
+      const parsed = split(trimmed);
+      if (parsed.title.length >= 2 && nested.length < 40) nested.push(parsed);
+    }
+    if (nested.length >= 2) return nested;
+  }
+  const lines = rawLines.map((l) => l.trim());
   const listy = lines.filter((l) => /^[-*•]|^\d+[.)]\s/.test(l) || (l.length <= 70 && !/[.?!]$/.test(l) && l.split(/\s+/).length <= 10));
   if (lines.length >= 2 && listy.length >= Math.max(2, Math.ceil(lines.length * 0.7))) return listy.slice(0, 40).map(split).filter((u) => u.title.length >= 2);
   return [];
+}
+
+export type UnitCoverageState = "unscheduled" | "scheduled" | "reinforced" | "practiced";
+export interface UnitCoverage { key: string; title: string; status: UnitCoverageState; sessions: number; done: number }
+
+/**
+ * Pure per-syllabus-unit traceability projection: honestly classifies each included unit as unscheduled, scheduled, reinforced (recalled/reviewed),
+ * or practiced (practice/paper/checkpoint completed), never claiming mastery from session completion alone.
+ */
+export function syllabusCoverage(goal: KGoal, model: WorkModel, blocks: readonly { item: string; state: string }[]): UnitCoverage[] {
+  if (!goal.syllabus) return [];
+  const items = model.items.filter((i) => i.goal === goal.key && i.status !== "dropped" && i.details);
+  const activeBlockItems = new Set(blocks.filter((b) => b.state === "committed" || b.state === "proposed" || b.state === "done").map((b) => b.item));
+  return goal.syllabus.units.filter((u) => u.included).map((unit) => {
+    const own = items.filter((i) => i.details!.units.includes(unit.key));
+    const practiced = own.some((i) => i.status === "done" && ["practise", "paper", "checkpoint", "milestone", "weak"].includes(i.details!.role));
+    const reinforced = own.some((i) => i.status === "done" && ["recall", "mixed", "revise", "learn", "read", "lesson"].includes(i.details!.role));
+    const scheduled = own.some((i) => i.status === "done" || activeBlockItems.has(i.key));
+    const status: UnitCoverageState = practiced ? "practiced" : reinforced ? "reinforced" : scheduled ? "scheduled" : "unscheduled";
+    return { key: unit.key, title: unit.title, status, sessions: own.length, done: own.filter((i) => i.status === "done").length };
+  });
 }
 
 export interface GuidePhase { key: string; title: string; from: string | null; to: string | null; sessions: number }
@@ -1335,6 +1390,115 @@ export function markWeak(syllabus: Syllabus, text: string | null | undefined): S
   const names = text.toLowerCase().split(/\s*(?:,|;|\n|&|\band\b|\/)\s*/).map((n) => n.trim()).filter((n) => n.length >= 3);
   const weak = new Set(names.flatMap((name) => namedUnits(name, syllabus.units).map((u) => u.key)));
   return weak.size ? { ...syllabus, units: syllabus.units.map((u) => (weak.has(u.key) ? { ...u, confidence: "weak" as const } : u)) } : syllabus;
+}
+
+const COUNT_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20,
+  couple: 2,
+};
+const parseSmallInt = (token: string | undefined): number | null => {
+  if (!token) return null;
+  const clean = token.toLowerCase().trim();
+  if (/^\d+$/.test(clean)) {
+    const n = Number(clean);
+    return n >= 1 && n <= 40 ? n : null;
+  }
+  return COUNT_WORDS[clean] ?? null;
+};
+const SCOPE_NOUN = "(?:chapters?|ch\\.?|units?|topics?|modules?|sections?|lessons?|parts?)";
+const COUNT_TOKEN = "(?:\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|couple)";
+
+/** True when a learner explicitly confirms they want the full/whole syllabus rather than a subset. */
+export function isFullScopeConfirmation(text: string | null | undefined): boolean {
+  const t = (text ?? "").trim();
+  if (!t) return false;
+  return /\b(?:whole|entire|full|complete|all)\s+(?:course|syllabus|subject|chapters?|units?|topics?|modules?|sections?|book|everything)\b/i.test(t)
+    || /^(?:all|everything|whole course|full course|entire course|full syllabus)$/i.test(t);
+}
+
+/**
+ * Deterministic scope slicer for explicit subset requests ("first three chapters", "chapters 1-3", "last 2 units",
+ * "chapters 1, 2 and 3", "only chapter 2"). Runs after obtaining an authentic official syllabus so the learner keeps
+ * the exact official chapter names and key points, narrowed strictly to the chapters they asked for.
+ */
+export function scopeSyllabus(
+  syllabus: Syllabus,
+  text: string | null | undefined,
+): { syllabus: Syllabus; scoped: boolean; label: string | null } {
+  const raw = (text ?? "").trim();
+  const total = syllabus.units.length;
+  if (!raw || total < 2) return { syllabus, scoped: false, label: null };
+
+  const sliceIndices = (indices: number[], label: string) => {
+    const picked = [...new Set(indices)].filter((i) => i >= 0 && i < total).sort((a, b) => a - b);
+    if (!picked.length || picked.length >= total) return { syllabus, scoped: false, label: null };
+    return {
+      syllabus: { ...syllabus, units: picked.map((i) => syllabus.units[i]) },
+      scoped: true,
+      label,
+    };
+  };
+
+  // 1. "first three chapters", "just the first 3 units", "initial 4 topics"
+  const firstMatch = new RegExp(`\\b(?:first|initial|opening|top)\\s+(?:a\\s+)?(${COUNT_TOKEN})\\s+${SCOPE_NOUN}\\b`, "i").exec(raw);
+  if (firstMatch) {
+    const n = parseSmallInt(firstMatch[1]);
+    if (n && n < total) {
+      return sliceIndices(
+        Array.from({ length: n }, (_, i) => i),
+        `Covers the first ${n} ${n === 1 ? "topic" : "topics"} of ${syllabus.name}.`,
+      );
+    }
+  }
+
+  // 2. "last 3 chapters", "final two units"
+  const lastMatch = new RegExp(`\\b(?:last|final)\\s+(${COUNT_TOKEN})\\s+${SCOPE_NOUN}\\b`, "i").exec(raw);
+  if (lastMatch) {
+    const n = parseSmallInt(lastMatch[1]);
+    if (n && n < total) {
+      return sliceIndices(
+        Array.from({ length: n }, (_, i) => total - n + i),
+        `Covers the last ${n} ${n === 1 ? "topic" : "topics"} of ${syllabus.name}.`,
+      );
+    }
+  }
+
+  // 3. "chapters 1-3", "units 2 to 5", "topics 1 through 4"
+  const rangeMatch = new RegExp(`\\b${SCOPE_NOUN}\\s*(\\d{1,2})\\s*(?:-|–|—|\\bto\\b|\\bthrough\\b|\\bthru\\b)\\s*(?:${SCOPE_NOUN}\\s*)?(\\d{1,2})\\b`, "i").exec(raw);
+  if (rangeMatch) {
+    const a = Number(rangeMatch[1]);
+    const b = Number(rangeMatch[2]);
+    if (a >= 1 && b >= a && a <= total) {
+      const end = Math.min(b, total);
+      return sliceIndices(
+        Array.from({ length: end - a + 1 }, (_, i) => a - 1 + i),
+        `Covers topics ${a}–${end} of ${syllabus.name}.`,
+      );
+    }
+  }
+
+  // 4. "chapters 1, 2 and 3", "units 1 & 3", "only chapter 2", "just chapter 1"
+  const listMatch = new RegExp(`\\b(?:only\\s+|just\\s+)?${SCOPE_NOUN}\\s*(\\d{1,2}(?:\\s*(?:,|&|\\band\\b)\\s*\\d{1,2})+)\\b`, "i").exec(raw);
+  if (listMatch) {
+    const nums = [...listMatch[1].matchAll(/\d{1,2}/g)].map((m) => Number(m[0])).filter((n) => n >= 1 && n <= total);
+    if (nums.length && nums.length < total) {
+      return sliceIndices(
+        nums.map((n) => n - 1),
+        `Covers topics ${nums.join(", ")} of ${syllabus.name}.`,
+      );
+    }
+  }
+
+  const singleMatch = new RegExp(`\\b(?:only|just)\\s+(?:the\\s+)?${SCOPE_NOUN}\\s*(\\d{1,2})\\b`, "i").exec(raw);
+  if (singleMatch) {
+    const n = Number(singleMatch[1]);
+    if (n >= 1 && n <= total) {
+      return sliceIndices([n - 1], `Covers topic ${n} of ${syllabus.name}.`);
+    }
+  }
+
+  return { syllabus, scoped: false, label: null };
 }
 
 

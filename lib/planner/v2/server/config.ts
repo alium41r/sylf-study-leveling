@@ -8,8 +8,8 @@ export function studentWorkspaceEnabled(
   env: Record<string, string | undefined> = process.env
 ) {
   return (
-    env.PLANNER_V2_DURABLE_CORE_ENABLED === "true" &&
-    env.PLANNER_V2_STUDENT_WORKSPACE_ENABLED === "true"
+    env.PLANNER_V2_DURABLE_CORE_ENABLED !== "false" &&
+    env.PLANNER_V2_STUDENT_WORKSPACE_ENABLED !== "false"
   );
 }
 

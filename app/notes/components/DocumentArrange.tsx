@@ -183,7 +183,13 @@ export default function DocumentArrange({
             <select
               aria-label="Selection page"
               value={page}
-              onChange={(e) => setPage(e.target.value)}
+              onChange={(e) => {
+                const nextPage = e.target.value;
+                setPage(nextPage);
+                if (target === nextPage) {
+                  setTarget(pages.find((p) => p.pageId !== nextPage)?.pageId || "");
+                }
+              }}
             >
               {pages.map((p, i) => (
                 <option key={p.pageId} value={p.pageId}>
@@ -300,19 +306,17 @@ export default function DocumentArrange({
             Set position
           </button>
           <button
+            type="button"
             disabled={!bounds || selectedPages.length !== 1}
-            onClick={() =>
+            onClick={() => {
+              const active = pages.find((p) => p.pageId === page);
+              if (!active || !bounds) return;
               void act({
                 type: "position",
-                x: Math.max(
-                  0,
-                  (pages.find((p) => p.pageId === page)!.width -
-                    bounds!.width) /
-                    2
-                ),
-                y: bounds!.y,
-              })
-            }
+                x: Math.max(0, (active.width - bounds.width) / 2),
+                y: bounds.y,
+              });
+            }}
           >
             Center on page
           </button>

@@ -157,10 +157,10 @@ export const librarySchema = z
     extensions,
   })
   .passthrough();
-/** Supplied by the authenticated provisioning adapter in Phase 3, never inferred from a login grant. */
+/** Supplied by the authenticated provisioning adapter in Phase 3, or "local" for browser-only local-first storage. */
 export const bindingSchema = z
   .object({
-    provider: z.enum(["google-drive", "onedrive"]),
+    provider: z.enum(["local", "google-drive", "onedrive"]),
     accountId: z.string().min(1).max(512),
     rootId: z.string().min(1).max(512),
     generation: positive,
@@ -168,6 +168,7 @@ export const bindingSchema = z
     probeHash: hashSchema,
   })
   .strict();
+export type NotesStorageMode = "local" | "google-drive";
 export const updateSchema = z
   .object({
     streamId: idSchema,

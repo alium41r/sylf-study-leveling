@@ -10,11 +10,12 @@ import { fetchCachedJSON } from "@/lib/client-data-cache";
 import { dropdownVariants, fadeVariants } from "@/lib/motion";
 import { deriveCollectiveSeconds } from "@/lib/focus-party-types";
 import { studyRoomHref } from "@/lib/study-rooms/contracts";
+import { endActiveStudySessionClient } from "@/lib/active-study-session";
 import { useFocusParty } from "../focus-party/FocusPartyContext";
 import { FocusPartyInviteModal } from "../focus-party/FocusPartyInviteModal";
 import { FeedLine } from "../focus-party/PartyVisuals";
 import { usePartyFeed } from "../focus-party/usePartyFeed";
-import { useSafeUser } from "../focus-party/focus-room-hooks";
+import { useSafeAuth, useSafeUser } from "../focus-party/focus-room-hooks";
 import type { FocusRoomFriend } from "../focus-party/focus-room-hooks";
 import { StudyRoomChat } from "./StudyRoomChat";
 import { roomOriginHref } from "./roomOrigin";
@@ -31,6 +32,8 @@ interface RoomMenuProps {
 /** Shared by page 1 (room bar) and page 2 (top bar): invite, copy link, leave. */
 export function RoomMenu({ onInvite }: RoomMenuProps) {
   const router = useRouter();
+  const auth = useSafeAuth();
+  const user = auth?.user ?? null;
   const { party, leaveParty, isActionLoading } = useFocusParty({ subscribeClock: false });
   const [copied, setCopied] = useState(false);
   const [leaveError, setLeaveError] = useState<string | null>(null);
@@ -50,10 +53,21 @@ export function RoomMenu({ onInvite }: RoomMenuProps) {
   }, [partyId]);
 
   const leave = useCallback(async () => {
+    if (user?.id != null) {
+      await endActiveStudySessionClient(user.id, {
+        roomId: partyId,
+        serverSessionId: user.activeSessionId ?? undefined,
+        ensureServerEnded: true,
+      });
+    }
     const result = await leaveParty();
-    if (result.success) router.push(roomOriginHref(party?.party));
-    else setLeaveError(result.error ?? "Could not leave the room");
-  }, [leaveParty, party?.party, router]);
+    if (result.success) {
+      void auth?.refreshStats?.();
+      router.push(roomOriginHref(party?.party));
+    } else {
+      setLeaveError(result.error ?? "Could not leave the room");
+    }
+  }, [auth, leaveParty, party?.party, partyId, router, user]);
 
   return (
     <>
@@ -233,7 +247,7 @@ export function StudyRoomOverlay({ onOpenPeople, scenic = false }: StudyRoomOver
 
   return (
     <div className={styles.root} data-scenic={scenic ? "true" : undefined}>
-      <header className={styles.bar} data-no-pager-swipe>
+      <header className={styles.bar} data-no-pager-swipe data-timer-obstacle="room-header">
         <button
           type="button"
           className={styles.iconBtn}

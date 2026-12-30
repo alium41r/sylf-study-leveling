@@ -265,20 +265,21 @@
 
 @media (max-width: 1023px) {
   .roomBar {
-    /* On phones and narrow tablets, sit cleanly right-aligned directly below the room bar with zero overlap. */
+    /* Sleek minimal icon pill right-aligned below the room header with generous clearance and no redundant mode text. */
     top: calc(max(env(safe-area-inset-top, 0px), 8px) + 52px);
-    right: 8px;
-    padding: 0 4px;
-    min-height: 40px;
-    background: color-mix(in srgb, var(--aloft-float, var(--bg-panel)) 58%, transparent);
+    right: 10px;
+    padding: 2px 4px;
+    min-height: 38px;
+    gap: 0;
+    border-radius: var(--aloft-radius-full, 999px);
+    background: color-mix(in srgb, var(--aloft-float, var(--bg-panel)) 48%, transparent);
     backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border: 1px solid color-mix(in srgb, var(--aloft-line, var(--border-subtle)) 60%, transparent);
+    border: 1px solid color-mix(in srgb, var(--aloft-line, var(--border-subtle)) 45%, transparent);
   }
 
   .roomBar[data-scenic="true"] {
-    background: rgba(8, 10, 16, 0.42);
-    border-color: rgba(255, 255, 255, 0.16);
+    background: rgba(8, 10, 16, 0.34);
+    border-color: rgba(255, 255, 255, 0.14);
   }
 
   .roomBar .environmentName,
@@ -287,10 +288,15 @@
     display: none;
   }
 
+  .roomBar .status {
+    padding: 0 6px 0 8px;
+    font-size: 11px;
+  }
+
   .roomBar .environment,
   .roomBar .size {
-    min-width: 40px;
-    min-height: 40px;
+    min-width: 36px;
+    min-height: 36px;
     padding: 0;
   }
 }

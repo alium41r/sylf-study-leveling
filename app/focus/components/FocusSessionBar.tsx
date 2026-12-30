@@ -7,6 +7,7 @@ import type { useFocusBackground } from "../hooks/useFocusBackground";
 import type { FocusTimerLayoutProps } from "./FocusTimerLayoutProps";
 import { FocusScalePopover, ScaleStepperRow } from "./FocusScalePopover";
 import { TIMER_SCALE_STEPS } from "@/lib/focus-tool-window-preference";
+import { formatBackdropDisplayName } from "@/lib/focus-background-client";
 import styles from "./FocusSessionBar.module.css";
 
 export type SharedFocusBackgroundState = ReturnType<typeof useFocusBackground>;
@@ -62,10 +63,11 @@ export const FocusSessionBar = memo(function FocusSessionBar({
 
   // In Study Room mode, keep "Focus Session" strictly inside the timer dock to avoid duplicate chrome.
   const title = questData?.title || (isRoom && subjectName === "Focus Session" ? "" : subjectName);
-  const environment = background?.name || "Classic Sylf";
+  const environment = formatBackdropDisplayName(background?.name, "Classic Sylf");
   const status = isPaused ? "Paused" : phaseLabel;
-  const isDefaultFocusState = !isPaused && phaseLabel.toUpperCase() === "FOCUS";
-  const showMode = modeDisplayName.toUpperCase() !== phaseLabel.toUpperCase();
+  const upperPhase = phaseLabel.toUpperCase();
+  const isDefaultFocusState = !isPaused && (upperPhase === "FOCUS" || upperPhase === "FREE FLOW");
+  const showMode = modeDisplayName.toUpperCase() !== upperPhase;
   const showStatusInRoom = !isDefaultFocusState;
 
   return (
@@ -75,6 +77,8 @@ export const FocusSessionBar = memo(function FocusSessionBar({
       aria-label="Focus session"
       data-testid="focus-session-bar"
       data-focus-session-bar=""
+      data-timer-obstacle="session-bar"
+      data-no-pager-swipe=""
       data-room-bar={isRoom ? "true" : undefined}
       data-scenic={roomShell.isScenic ? "true" : undefined}
     >

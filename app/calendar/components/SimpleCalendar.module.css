@@ -1,0 +1,386 @@
+/* Simple Calendar: calm, distraction-free month grid + selected day essentials for mobile and desktop. */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  font-family: var(--aloft-font-interface);
+  color: var(--text-primary);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.monthGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.monthTitle {
+  margin: 0;
+  font-family: var(--aloft-font-voice);
+  font-size: clamp(1.15rem, 3.5vw, 1.45rem);
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.navButtons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--aloft-radius-control, 10px);
+  border: 1px solid var(--aloft-border-color, var(--border-subtle));
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease;
+}
+
+.iconBtn:hover {
+  border-color: var(--border-active);
+  color: var(--text-primary);
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.todayBtn {
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: var(--aloft-radius-control, 10px);
+  border: 1px solid var(--aloft-border-color, var(--border-subtle));
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.addBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: var(--aloft-radius-control, 10px);
+  border: 0;
+  background: var(--accent-primary);
+  color: var(--accent-contrast, var(--accent-foreground, #fff));
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.monthCard,
+.agendaCard {
+  background: var(--surface-1);
+  border: var(--aloft-border-plane, 1px) solid var(--aloft-border-color, var(--border-subtle));
+  border-radius: var(--aloft-radius-lg, 14px);
+  box-shadow: var(--aloft-shadow-plane, none);
+  padding: 12px;
+  min-width: 0;
+}
+
+.weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-bottom: 6px;
+}
+
+.weekday {
+  text-align: center;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  padding: 4px 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 4px 2px;
+  border-radius: var(--aloft-radius-md, 10px);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.cell:hover {
+  background: var(--surface-2);
+}
+
+.cell[data-outside="true"] {
+  opacity: 0.35;
+}
+
+.cell[data-selected="true"] {
+  background: var(--accent-primary-dim);
+  border-color: var(--accent-primary);
+}
+
+.dayNum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cell[data-today="true"] .dayNum {
+  background: var(--accent-primary);
+  color: var(--accent-contrast, var(--accent-foreground, #fff));
+  font-weight: 700;
+}
+
+.dots {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 5px;
+}
+
+.dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ev-color, var(--accent-primary));
+}
+
+.dotMilestone {
+  background: var(--status-gold, #f59e0b);
+}
+
+.dotStudy {
+  background: var(--status-green, #22c55e);
+}
+
+.dotRest {
+  background: var(--text-muted);
+  opacity: 0.5;
+}
+
+/* ── Selected Day Agenda ────────────────────────────────────────────────── */
+.agendaHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--aloft-border-color, var(--border-subtle));
+  margin-bottom: 10px;
+}
+
+.agendaTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.agendaDate {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.todayPill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-primary-dim);
+  color: var(--accent-text, var(--accent-primary));
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.agendaMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.metaChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.agendaList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.itemRow {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--aloft-radius-md, 10px);
+  border: 1px solid var(--aloft-border-color, var(--border-subtle));
+  background: var(--surface-2);
+  color: var(--text-primary);
+  text-align: left;
+  font: inherit;
+}
+
+.itemBtn {
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.itemBtn:hover {
+  border-color: var(--border-active);
+}
+
+.itemBar {
+  width: 3px;
+  flex: none;
+  border-radius: 999px;
+  background: var(--ev-color, var(--accent-primary));
+}
+
+.itemContent {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.itemTitle {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemSub {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.emptyDay {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+}
+
+.emptyDay p {
+  margin: 0;
+}
+
+.emptyAddBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: var(--aloft-radius-control, 10px);
+  border: 1px solid var(--aloft-border-color, var(--border-subtle));
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ── Desktop layout: side-by-side Month + Day Essentials ────────────────── */
+@media (min-width: 768px) {
+  /* Keep header actions clear of the shell's fixed TopRightBar fullscreen button. */
+  .header {
+    padding-inline-end: 56px;
+  }
+
+  .body {
+    grid-template-columns: minmax(0, 1.35fr) minmax(290px, 0.9fr);
+    gap: 16px;
+  }
+
+  .monthCard,
+  .agendaCard {
+    padding: 18px;
+  }
+
+  .cell {
+    min-height: 58px;
+  }
+
+  .dayNum {
+    width: 30px;
+    height: 30px;
+    font-size: 0.9375rem;
+  }
+}

@@ -68,6 +68,7 @@ export default function InvisibleSylvie({ timerAlign, scenic }: Props) {
         data-side={side}
         data-scenic={scenic || undefined}
         data-testid="invisible-sylvie"
+        data-timer-obstacle="invisible-sylvie"
         aria-label="Sylvie"
         // A phone animates transform and opacity only (no blur); the desktop keeps her soft blur-in.
         initial={reduceMotion ? { opacity: 0 } : phone ? { opacity: 0, y: rise } : { opacity: 0, x: offset, filter: "blur(12px)" }}

@@ -1,12 +1,19 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import JourneyLanding from "./components/landing/journey/JourneyLanding";
+import { isPrelaunchMode } from "@/lib/prelaunch";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Sylf — A little focus. A different you.",
+  title: "Sylf — A calmer place to study",
   description:
-    "Make room for who you’re becoming. Turn study time into XP, find your focus, and grow alongside friends with Sylf. Join the early-access waitlist.",
+    "Sign in to Sylf — your study workspace for planning, focus sessions, progress tracking, and your companion.",
 };
 
 export default function Home() {
-  return <JourneyLanding />;
+  if (isPrelaunchMode()) {
+    return <JourneyLanding />;
+  }
+  redirect("/login");
 }

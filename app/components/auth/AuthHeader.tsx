@@ -9,8 +9,8 @@ import styles from "./AuthLayout.module.css";
 export function AuthHeader() {
   return (
     <header className={styles.header}>
-      {/* Brand logo linking back to home */}
-      <Link href="/" className={styles.brand} aria-label="Sylf Home">
+      {/* Brand logo linking back to sign-in (or dashboard when authenticated) */}
+      <Link href="/login" className={styles.brand} aria-label="Sylf Home">
         <svg
           className={styles.brandSparkle}
           width="18"

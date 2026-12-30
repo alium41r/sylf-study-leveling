@@ -10,11 +10,12 @@ export function textAnnotationImage(
   text?: SearchTextRun[]
 ): Promise<Uint8Array> {
   const r = mark.rects[0],
-    scale = Math.min(3, Math.sqrt(2000000 / (r.width * r.height))),
+    scale = Math.min(3, Math.sqrt(2000000 / Math.max(1, r.width * r.height))),
     canvas = document.createElement("canvas");
-  canvas.width = Math.ceil(r.width * scale);
-  canvas.height = Math.ceil(r.height * scale);
-  const ctx = canvas.getContext("2d")!;
+  canvas.width = Math.max(1, Math.ceil(r.width * scale));
+  canvas.height = Math.max(1, Math.ceil(r.height * scale));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Text annotation rendering context is unavailable.");
   ctx.scale(scale, scale);
   if (mark.kind === "comment") {
     ctx.fillStyle = "#fff1b8";
@@ -23,8 +24,8 @@ export function textAnnotationImage(
   ctx.fillStyle = mark.color;
   ctx.font = `${mark.size}px Arial, sans-serif`;
   ctx.textBaseline = "top";
-  const lines = wrapPdfText(ctx, mark.text, r.width - 12);
-  if (lines.length * mark.size * 1.25 > r.height - 12)
+  const lines = wrapPdfText(ctx, mark.text, Math.max(1, r.width - 12));
+  if (lines.length * mark.size * 1.25 > r.height - 12 + 1.5)
     throw new Error(
       "A text annotation is too small to export its full text. Edit or shorten it; the source is retained."
     );
@@ -129,7 +130,11 @@ export async function renderPagedPdf(
     markBudget = 0,
     textPixelBudget = 0;
   for (const page of pages) {
-    const definition = d.streams.find((s) => s.streamId === page.streamId)!;
+    const definition = d.streams.find((s) => s.streamId === page.streamId);
+    if (!definition)
+      throw new Error(
+        "A page stream is missing from this document. Export the editable Sylf archive for recovery."
+      );
     if (!["sylf-pdf/1", "sylf-ink/1"].includes(definition.adapter))
       throw new Error(
         "This page needs its original editor for a PDF copy. The editable archive is retained."

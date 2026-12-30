@@ -1613,4 +1613,33 @@ describe("verified Drive copy retirement", () => {
     expect(cold).toEqual(bytes);
     expect(google.requests.some((r) => r.init.method === "DELETE")).toBe(false);
   });
+
+  it("disconnects Drive cleanly by marking status DISCONNECTED while preserving vaultKey and returning connection: null", async () => {
+    const res = await connect(
+      request("/api/notes/connection", JSON.stringify({ action: "disconnect" }))
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ disconnected: true });
+    expect(mocks.db.notesConnection.updateMany).toHaveBeenCalledWith({
+      where: { userId: 1 },
+      data: { status: "DISCONNECTED", refreshLeaseUntil: null },
+    });
+
+    row.status = "DISCONNECTED";
+    const info = await (
+      await readConnection(
+        new Request("https://sylf.test/api/notes/connection", {
+          headers: { Cookie: "hunter_token=synthetic-session" },
+        })
+      )
+    ).json();
+    expect(info.connection).toBeNull();
+    expect(info.driveConfigured).toBe(true);
+
+    const boot = await (
+      await unlock(request("/api/notes/unlock?bootstrap=1"))
+    ).json();
+    expect(boot.access.connection).toBeNull();
+    expect(boot.vaultKey).toBeUndefined();
+  });
 });

@@ -8,6 +8,7 @@ import { owner, connectionFor, json, failure } from "@/lib/notes/server/http";
 import { prisma } from "@/lib/prisma";
 import {
   configured,
+  driveConfigured,
   publicOrigin,
   notesRequestOrigin,
 } from "@/lib/notes/server/security";
@@ -21,12 +22,15 @@ export async function POST(req: Request) {
       ? await prisma.notesConnection.findUnique({ where: { userId } })
       : await connectionFor(userId);
     const ready = configured();
+    const isConnected =
+      !!connection?.verifiedAt && connection.status !== "DISCONNECTED";
     const access = bootstrap
       ? {
           configured: ready,
+          driveConfigured: driveConfigured(),
           notesUrl: ready ? `${publicOrigin()}/notes` : null,
           localAccess: ready && !!notesRequestOrigin(req),
-          connection: connection?.verifiedAt ? publicBinding(connection) : null,
+          connection: isConnected ? publicBinding(connection) : null,
         }
       : undefined;
     // Metadata-only onboarding may be read like the existing connection GET.
@@ -37,7 +41,11 @@ export async function POST(req: Request) {
     )
       return json({ access });
     requireOrigin(req);
-    if (!connection?.rootId || !connection.verifiedAt)
+    if (
+      !connection?.rootId ||
+      !connection.verifiedAt ||
+      connection.status === "DISCONNECTED"
+    )
       throw new NotesServerError(
         "Connect Google Drive before opening Notes.",
         409,

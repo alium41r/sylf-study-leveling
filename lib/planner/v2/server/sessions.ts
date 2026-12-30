@@ -22,6 +22,45 @@ export interface TimerStartIdentity { clientSessionKey: string; startedAt: strin
 /** The most one session can credit, matching the Focus Party interval clamp. A start time is only a claim, and a delayed offline
  * session must keep its real date, so age cannot be limited. Length can: no sitting of study lasts longer than this. */
 export { MAX_SESSION_FOCUS_SECONDS };
+
+/**
+ * Computes the last known real activity instant on an open StudySession row
+ * (last transition, resume anchor, or startedAt + accepted duration/breaks),
+ * bounded to `[startedAt, serverNow]`. Closing an abandoned/zombie session at
+ * this instant keeps its history honest and avoids advancing `max("endedAt")`
+ * to `serverNow` (which would otherwise truncate earlier queued sessions).
+ */
+export function lastSessionActivityAt(
+  row: Pick<SessionRow, "startedAt" | "runningSince" | "durationSeconds" | "breakSeconds" | "executionContext">,
+  serverNow: Date
+): Date {
+  const startedMs = row.startedAt.getTime();
+  const candidates = [startedMs];
+  if (row.executionContext?.lastTransitionAt) {
+    const parsed = Date.parse(row.executionContext.lastTransitionAt);
+    if (Number.isFinite(parsed)) candidates.push(parsed);
+  }
+  if (row.runningSince) {
+    const parsed = row.runningSince.getTime();
+    if (Number.isFinite(parsed)) candidates.push(parsed);
+  }
+  const acceptedMs = Math.max(0, (row.durationSeconds || 0) + (row.breakSeconds || 0)) * 1000;
+  candidates.push(startedMs + acceptedMs);
+  const latest = Math.max(...candidates);
+  return new Date(Math.min(serverNow.getTime(), Math.max(startedMs, latest)));
+}
+
+/**
+ * An open session with no activity for longer than `MAX_SESSION_FOCUS_SECONDS`
+ * (12 hours) is provably abandoned/zombie and can never legitimately earn
+ * additional credit.
+ */
+export function isStaleAbandonedSession(
+  row: Pick<SessionRow, "startedAt" | "runningSince" | "durationSeconds" | "breakSeconds" | "executionContext">,
+  serverNow: Date
+): boolean {
+  return serverNow.getTime() - lastSessionActivityAt(row, serverNow).getTime() > MAX_SESSION_FOCUS_SECONDS * 1000;
+}
 async function startReceipt(sql: Sql, ownerId: number, identity: TimerStartIdentity, questId?: number, subjectId?: number) {
   const requestHash = hash("timer-start", { ...identity, questId: questId ?? null, subjectId: subjectId ?? null });
   const receipt = (await rows<{ sessionId: number; requestHash: string }>(sql,
@@ -59,6 +98,67 @@ export class SessionService {
         ...(session.executionState ? { execution: await sessionView(sql, session) } : {}) };
     });
   }
+  /**
+   * Atomically settles and closes an open StudySession row at its already-accepted
+   * duration and honest last-activity timestamp (zero ghost study time or XP).
+   */
+  private async closeOpenRowAtAcceptedTime(
+    sql: Sql,
+    ownerId: number,
+    row: SessionRow & { rewardsClaimed?: boolean },
+    userTimezone: string,
+    serverNow: Date,
+    explicitEnd?: Date
+  ): Promise<Record<string, unknown>> {
+    const previousAt = new Date(row.executionContext?.lastTransitionAt ?? row.startedAt);
+    const targetEnd = explicitEnd ?? lastSessionActivityAt(row, serverNow);
+    const now = new Date(Math.max(previousAt.getTime(), Math.min(serverNow.getTime(), targetEnd.getTime())));
+    const focus = Math.max(0, row.durationSeconds || 0);
+    const breaks = Math.max(0, row.breakSeconds || 0);
+
+    const quest = row.questId
+      ? (await rows<QuestRow>(sql, 'SELECT * FROM "Quest" WHERE id=$1 AND "userId"=$2 FOR UPDATE', [row.questId, ownerId]))[0]
+      : null;
+
+    if (row.executionState != null) {
+      await executionCapability(sql, row.id, row.questId);
+    }
+    await sql.query("SELECT set_config('sylf.timer_effective_end',$1,true)", [now.toISOString()]);
+
+    const settled = (await rows<{ result: Record<string, unknown> }>(
+      sql,
+      'SELECT public.settle_study_session_atomic($1,$2,$3,$4,$5,NULL,false,true,$6) AS result',
+      [ownerId, row.id, focus, breaks, row.questId ?? null, civilDate(now, userTimezone)]
+    ))[0].result;
+
+    if (row.executionState != null) {
+      const executionContext = {
+        ...(row.executionContext ?? { timezone: userTimezone, actualCivilDate: civilDate(row.startedAt, userTimezone) }),
+        lastTransitionAt: now.toISOString(),
+      };
+      await sql.query(
+        'UPDATE "StudySession" SET "executionState"=\'ENDED\',"executionVersion"="executionVersion"+1,"runningSince"=NULL,"executionContext"=$2 WHERE id=$1',
+        [row.id, executionContext]
+      );
+      if (quest?.plannerSpec) {
+        const updatedQuest = (await rows<QuestRow>(sql, 'SELECT * FROM "Quest" WHERE id=$1', [quest.id]))[0];
+        const spec: ExecutionTaskSpecV2 = ExecutionTaskSpecV2Schema.parse(updatedQuest.plannerSpec);
+        const remaining = deriveRemainingWorkV2(spec.effort, updatedQuest.elapsedSeconds, updatedQuest.remainingDisposition);
+        await sql.query(
+          'UPDATE "Quest" SET "remainingMinutesEstimate"=$2,"executionVersion"="executionVersion"+1 WHERE id=$1',
+          [quest.id, remaining.remainingMinutesEstimate]
+        );
+      }
+    }
+
+    const attributedDay = row.executionContext?.actualCivilDate ?? civilDate(row.startedAt, userTimezone);
+    settled.weeklyAwarded = await settleWeeklyMission(
+      sql,
+      ownerId,
+      TimezoneService.getStartOfLocalDateUTC(userTimezone, attributedDay)
+    );
+    return settled;
+  }
   // Standalone timers and manual quests use the same versioned execution
   // overlay as planner work. Old clients/rows retain their guarded legacy RPC.
   async startLegacy(ownerId: number, questId: number | undefined, subjectId: number | undefined, identity: TimerStartIdentity, tracked = false) {
@@ -78,14 +178,25 @@ export class SessionService {
       };
       const { receipt, requestHash } = await startReceipt(sql, ownerId, identity, questId, subjectId);
       if (receipt) return view((await rows<SessionRow>(sql, 'SELECT * FROM "StudySession" WHERE id=$1 AND "userId"=$2', [receipt.sessionId, ownerId]))[0]);
-      const open = await rows<SessionRow>(sql, 'SELECT * FROM "StudySession" WHERE "userId"=$1 AND "endedAt" IS NULL ORDER BY id FOR UPDATE', [ownerId]);
+      const now = await clock(sql);
+      const openAll = await rows<SessionRow & { rewardsClaimed?: boolean }>(sql, 'SELECT * FROM "StudySession" WHERE "userId"=$1 AND "endedAt" IS NULL ORDER BY id FOR UPDATE', [ownerId]);
+      // Auto-close provably abandoned (>12h inactive) zombie rows at their last
+      // activity timestamp so they never permanently lock out future study days
+      // or steal today's sessions onto an old civil date.
+      const staleOpen = openAll.filter(row => isStaleAbandonedSession(row, now));
+      if (staleOpen.length > 0) {
+        const user = (await rows<{ timezone: string }>(sql, 'SELECT timezone FROM "User" WHERE id=$1', [ownerId]))[0];
+        for (const stale of staleOpen) {
+          await this.closeOpenRowAtAcceptedTime(sql, ownerId, stale, user.timezone, now);
+        }
+      }
+      const open = openAll.filter(row => !isStaleAbandonedSession(row, now));
       if (open.some(row => row.questId !== (questId ?? null) || row.subjectId !== (subjectId ?? null)))
         reject("PROTECTED_EXECUTION", "Resume or end the existing timer before starting another subject.");
       if (open[0]?.executionState) {
         await rememberStart(sql, ownerId, identity, requestHash, open[0].id);
         return view(open[0]);
       }
-      const now = await clock(sql);
       const startedAt = await recoverStartTime(sql, ownerId, identity, now);
       const result = (await rows<{ result: { id: number } }>(sql, 'SELECT public.start_study_session($1,$2,$3,0) AS result', [ownerId, questId ?? null, subjectId ?? null]))[0].result;
       if (!open.length) await sql.query('UPDATE "StudySession" SET "startedAt"=$2 WHERE id=$1', [result.id, startedAt.toISOString()]);
@@ -97,8 +208,17 @@ export class SessionService {
     return this.db.coordinated(ownerId, async sql => {
       const registration = identity ? await startReceipt(sql, ownerId, identity, questId, subjectId) : null;
       if (registration?.receipt) return sessionView(sql, (await rows<SessionRow>(sql, 'SELECT * FROM "StudySession" WHERE id=$1 AND "userId"=$2', [registration.receipt.sessionId, ownerId]))[0]);
+      const serverNow = await clock(sql);
       // Session locks precede Quest locks, including existing sessions on other devices.
-      const sessions = await rows<SessionRow>(sql, 'SELECT * FROM "StudySession" WHERE "userId"=$1 AND "endedAt" IS NULL ORDER BY id FOR UPDATE', [ownerId]);
+      const openAll = await rows<SessionRow & { rewardsClaimed?: boolean }>(sql, 'SELECT * FROM "StudySession" WHERE "userId"=$1 AND "endedAt" IS NULL ORDER BY id FOR UPDATE', [ownerId]);
+      const staleOpen = openAll.filter(row => isStaleAbandonedSession(row, serverNow));
+      if (staleOpen.length > 0) {
+        const user = (await rows<{ timezone: string }>(sql, 'SELECT timezone FROM "User" WHERE id=$1', [ownerId]))[0];
+        for (const stale of staleOpen) {
+          await this.closeOpenRowAtAcceptedTime(sql, ownerId, stale, user.timezone, serverNow);
+        }
+      }
+      const sessions = openAll.filter(row => !isStaleAbandonedSession(row, serverNow));
       const same = sessions.find(session => session.questId === questId);
       const quest = (await rows<QuestRow>(sql, 'SELECT * FROM "Quest" WHERE id=$1 AND "userId"=$2 FOR UPDATE', [questId, ownerId]))[0];
       if (!quest?.plannerSpec) reject("REFERENCE_NOT_OWNED", "A V2-linked activity is required.");
@@ -110,7 +230,6 @@ export class SessionService {
       if (sessions.length) reject("PROTECTED_EXECUTION", "Resume or explicitly stop the existing timer first.");
       const sessionId = Number((await rows<{ id: string }>(sql, `SELECT nextval(pg_get_serial_sequence('"StudySession"','id')) AS id`))[0].id);
       await executionCapability(sql, sessionId, questId);
-      const serverNow = await clock(sql);
       const now = identity ? await recoverStartTime(sql, ownerId, identity, serverNow) : serverNow;
       const recent = Number((await rows<{ count: string }>(sql, 'SELECT count(*) FROM "StudySession" WHERE "userId"=$1 AND "endedAt">=$2', [ownerId, new Date(now.getTime() - 60_000).toISOString()]))[0].count);
       if (recent >= 6) reject("PROTECTED_EXECUTION", "Too many recent session settlements. Please wait a moment.");
@@ -205,6 +324,170 @@ export class SessionService {
       const attributedDay = row.executionContext?.actualCivilDate ?? civilDate(row.startedAt, user.timezone);
       result.weeklyAwarded = await settleWeeklyMission(sql, ownerId, TimezoneService.getStartOfLocalDateUTC(user.timezone, attributedDay));
       return result;
+    });
+  }
+  /**
+   * Atomically ends any open (unended) StudySession rows for `ownerId` (or a
+   * single targeted `sessionId`). Used when explicitly leaving a focus room or
+   * ending an active/glitched session from the global Studying bar.
+   *
+   * When `focusSeconds` is omitted (e.g. closing an orphaned/zombie session
+   * from another device or a 38-hour glitch), settles strictly at the session's
+   * already-accepted `durationSeconds` so no ghost study time or XP is awarded.
+   */
+  async endOpenSessions(
+    ownerId: number,
+    options?: { sessionId?: number; focusSeconds?: number; breakSeconds?: number; endedAt?: string }
+  ): Promise<{ endedCount: number; endedSessionIds: number[]; settlement: Record<string, unknown> | null }> {
+    return this.db.coordinated(ownerId, async sql => {
+      const openRows = options?.sessionId !== undefined
+        ? await rows<SessionRow & { rewardsClaimed?: boolean }>(
+            sql,
+            'SELECT * FROM "StudySession" WHERE "userId"=$1 AND id=$2 AND "endedAt" IS NULL ORDER BY id FOR UPDATE',
+            [ownerId, options.sessionId]
+          )
+        : await rows<SessionRow & { rewardsClaimed?: boolean }>(
+            sql,
+            'SELECT * FROM "StudySession" WHERE "userId"=$1 AND "endedAt" IS NULL ORDER BY id FOR UPDATE',
+            [ownerId]
+          );
+
+      if (openRows.length === 0) {
+        return { endedCount: 0, endedSessionIds: [], settlement: null };
+      }
+
+      const serverNow = await clock(sql);
+      const requestedEnd = options?.endedAt ? new Date(options.endedAt) : serverNow;
+      if (!Number.isFinite(requestedEnd.getTime()) || requestedEnd.getTime() > serverNow.getTime() + 60_000) {
+        reject("INVALID_OUTPUT", "Invalid timer end time.");
+      }
+
+      const user = (await rows<{ timezone: string }>(sql, 'SELECT timezone FROM "User" WHERE id=$1', [ownerId]))[0];
+      const endedSessionIds: number[] = [];
+      let lastSettlement: Record<string, unknown> | null = null;
+
+      for (const row of openRows) {
+        // Only credit newly claimed time when explicitly supplied AND matching a single target
+        // (or the only open row). Zombie/orphan closures without a claim keep accepted seconds
+        // only and close at their honest last-activity timestamp so they never advance
+        // max("endedAt") to `serverNow` and truncate earlier queued sessions.
+        const applyClaim =
+          options?.focusSeconds !== undefined &&
+          (options.sessionId === row.id || openRows.length === 1);
+
+        if (!applyClaim) {
+          lastSettlement = await this.closeOpenRowAtAcceptedTime(
+            sql,
+            ownerId,
+            row,
+            user.timezone,
+            serverNow,
+            options?.endedAt ? requestedEnd : undefined
+          );
+          endedSessionIds.push(row.id);
+          continue;
+        }
+
+        const previousAt = new Date(row.executionContext?.lastTransitionAt ?? row.startedAt);
+        const now = new Date(Math.max(previousAt.getTime(), Math.min(serverNow.getTime(), requestedEnd.getTime())));
+
+        let focus = Math.max(0, row.durationSeconds || 0);
+        let breaks = Math.max(0, row.breakSeconds || 0);
+
+        const claimedFocus = Math.max(0, Math.floor(options.focusSeconds ?? 0));
+        const claimedBreaks = Math.max(0, Math.floor(options.breakSeconds ?? breaks));
+        if (row.executionState != null) {
+          const elapsed =
+            row.executionState === "RUNNING" && row.runningSince
+              ? Math.max(0, Math.floor((now.getTime() - row.runningSince.getTime()) / 1000))
+              : 0;
+          const toleranceUsed = row.executionContext?.toleranceUsedSeconds ?? 0;
+          const maximum = row.executionState === "RUNNING" ? elapsed + Math.max(0, 5 - toleranceUsed) : 0;
+          focus = Math.max(
+            focus,
+            Math.min(
+              claimedFocus,
+              MAX_SESSION_FOCUS_SECONDS,
+              row.acceptedFocusAtResume + Math.max(0, maximum - (row.breakSeconds - row.acceptedBreakAtResume))
+            )
+          );
+          breaks = Math.max(
+            breaks,
+            Math.min(
+              claimedBreaks,
+              row.acceptedBreakAtResume + Math.max(0, maximum - (focus - row.acceptedFocusAtResume))
+            )
+          );
+        } else {
+          const wallElapsed = Math.max(0, Math.floor((now.getTime() - row.startedAt.getTime()) / 1000));
+          focus = Math.max(focus, Math.min(claimedFocus, MAX_SESSION_FOCUS_SECONDS, wallElapsed + 60));
+          breaks = Math.max(breaks, Math.min(claimedBreaks, Math.max(0, wallElapsed + 60 - focus)));
+        }
+
+        // Preserve S4 flood guard whenever closing a session would credit new study time.
+        if (focus > (row.durationSeconds || 0) && !row.rewardsClaimed) {
+          const recentCount = Number(
+            (await rows<{ count: string }>(
+              sql,
+              'SELECT count(*) FROM "StudySession" WHERE "userId"=$1 AND id<>$2 AND "endedAt">=$3',
+              [ownerId, row.id, new Date(serverNow.getTime() - 60_000).toISOString()]
+            ))[0].count
+          );
+          if (recentCount >= 6) {
+            reject("PROTECTED_EXECUTION", "Too many session settlements. Please wait a moment.");
+          }
+        }
+
+        const quest = row.questId
+          ? (await rows<QuestRow>(sql, 'SELECT * FROM "Quest" WHERE id=$1 AND "userId"=$2 FOR UPDATE', [row.questId, ownerId]))[0]
+          : null;
+
+        if (row.executionState != null) {
+          await executionCapability(sql, row.id, row.questId);
+        }
+        await sql.query("SELECT set_config('sylf.timer_effective_end',$1,true)", [now.toISOString()]);
+
+        const settled = (await rows<{ result: Record<string, unknown> }>(
+          sql,
+          'SELECT public.settle_study_session_atomic($1,$2,$3,$4,$5,NULL,false,true,$6) AS result',
+          [ownerId, row.id, focus, breaks, row.questId ?? null, civilDate(now, user.timezone)]
+        ))[0].result;
+
+        if (row.executionState != null) {
+          const executionContext = {
+            ...(row.executionContext ?? { timezone: user.timezone, actualCivilDate: civilDate(row.startedAt, user.timezone) }),
+            lastTransitionAt: now.toISOString(),
+          };
+          await sql.query(
+            'UPDATE "StudySession" SET "executionState"=\'ENDED\',"executionVersion"="executionVersion"+1,"runningSince"=NULL,"executionContext"=$2 WHERE id=$1',
+            [row.id, executionContext]
+          );
+          if (quest?.plannerSpec) {
+            const updatedQuest = (await rows<QuestRow>(sql, 'SELECT * FROM "Quest" WHERE id=$1', [quest.id]))[0];
+            const spec: ExecutionTaskSpecV2 = ExecutionTaskSpecV2Schema.parse(updatedQuest.plannerSpec);
+            const remaining = deriveRemainingWorkV2(spec.effort, updatedQuest.elapsedSeconds, updatedQuest.remainingDisposition);
+            await sql.query(
+              'UPDATE "Quest" SET "remainingMinutesEstimate"=$2,"executionVersion"="executionVersion"+1 WHERE id=$1',
+              [quest.id, remaining.remainingMinutesEstimate]
+            );
+          }
+        }
+
+        const attributedDay = row.executionContext?.actualCivilDate ?? civilDate(row.startedAt, user.timezone);
+        settled.weeklyAwarded = await settleWeeklyMission(
+          sql,
+          ownerId,
+          TimezoneService.getStartOfLocalDateUTC(user.timezone, attributedDay)
+        );
+        endedSessionIds.push(row.id);
+        lastSettlement = settled;
+      }
+
+      return {
+        endedCount: endedSessionIds.length,
+        endedSessionIds,
+        settlement: lastSettlement,
+      };
     });
   }
   async complete(ownerId: number, questId: number, expectedVersion: number): Promise<Record<string, unknown>> {

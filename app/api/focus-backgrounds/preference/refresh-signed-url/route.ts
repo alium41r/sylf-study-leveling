@@ -16,6 +16,10 @@ import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth-server";
 import { getUserBackgroundSignedUrl } from "@/lib/supabase-storage";
 import { rateLimit } from "@/lib/rate-limit";
+import {
+  isValidBackdropViewport,
+  normalizeBackdropViewport,
+} from "@/lib/focus-background-types";
 
 export const dynamic = "force-dynamic";
 
@@ -49,15 +53,31 @@ async function handleRefresh(req: NextRequest) {
       );
     }
 
-    // 2. Read user's authoritative custom background preference
+    const rawViewport = req.nextUrl?.searchParams?.get("viewport");
+    if (rawViewport !== null && rawViewport !== undefined && !isValidBackdropViewport(rawViewport)) {
+      return NextResponse.json(
+        { error: "Invalid viewport. Must be 'desktop' or 'mobile'." },
+        { status: 400, headers: PRIVATE_NO_STORE_HEADERS }
+      );
+    }
+    const isMobileViewport = normalizeBackdropViewport(rawViewport) === "mobile";
+
+    // 2. Read user's authoritative custom background preference for the requested viewport
     const user = await prisma.user.findUnique({
       where: { id: session.userId },
-      select: {
-        id: true,
-        focusBackgroundSource: true,
-        selectedCustomBackgroundId: true,
-        selectedCustomBackground: true,
-      },
+      select: isMobileViewport
+        ? {
+            id: true,
+            mobileFocusBackgroundSource: true,
+            selectedMobileCustomBackgroundId: true,
+            selectedMobileCustomBackground: true,
+          }
+        : {
+            id: true,
+            focusBackgroundSource: true,
+            selectedCustomBackgroundId: true,
+            selectedCustomBackground: true,
+          },
     });
 
     if (!user) {
@@ -67,10 +87,24 @@ async function handleRefresh(req: NextRequest) {
       );
     }
 
+    const record = user as unknown as {
+      focusBackgroundSource?: string | null;
+      mobileFocusBackgroundSource?: string | null;
+      selectedCustomBackground?: { id: number; userId: number; storagePath: string } | null;
+      selectedMobileCustomBackground?: { id: number; userId: number; storagePath: string } | null;
+    };
+
+    const activeSource = isMobileViewport
+      ? record.mobileFocusBackgroundSource
+      : record.focusBackgroundSource;
+    const customBg = isMobileViewport
+      ? record.selectedMobileCustomBackground
+      : record.selectedCustomBackground;
+
     if (
-      user.focusBackgroundSource !== "custom" ||
-      !user.selectedCustomBackground ||
-      user.selectedCustomBackground.userId !== session.userId
+      activeSource !== "custom" ||
+      !customBg ||
+      customBg.userId !== session.userId
     ) {
       return NextResponse.json(
         { error: "No valid custom background currently selected" },
@@ -79,7 +113,6 @@ async function handleRefresh(req: NextRequest) {
     }
 
     // 3. Mint fresh 1-hour signed URL
-    const customBg = user.selectedCustomBackground;
     const { signedUrl, error: storageError } = await getUserBackgroundSignedUrl(
       session.userId,
       customBg.storagePath,

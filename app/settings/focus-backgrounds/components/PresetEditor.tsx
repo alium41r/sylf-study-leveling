@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Check, RotateCcw } from "lucide-react";
 import { Button, Segmented } from "@/app/components/aloft/ui";
 import { HubSheet } from "../../components/hub";
-import type { FocusTimerPosition } from "@/lib/focus-background-types";
+import type { FocusBackgroundViewport, FocusTimerPosition } from "@/lib/focus-background-types";
 import type { BackdropComposition, PresetOverride } from "@/lib/focus-timer-customization";
 import { FocalPicker } from "./FocalPicker";
 import styles from "./Backdrops.module.css";
@@ -13,6 +13,7 @@ export interface PresetEditorTarget {
   key: string;
   name: string;
   url: string | null;
+  viewport?: FocusBackgroundViewport;
   /** The backdrop as Sylf ships it. */
   original: BackdropComposition;
   /** The backdrop as the person sees it now (override applied). */
@@ -94,6 +95,7 @@ export function PresetEditor({
           focalX={focalX}
           focalY={focalY}
           position={position}
+          viewport={preset.viewport ?? "desktop"}
           interactive={hasImage}
           describedBy="preset-focal-coordinates"
           onChange={(x, y) => {

@@ -44,13 +44,17 @@ type Sample = [number, number, number, number, number, number, number, number];
 /** A pointer that was cancelled before this handler ran cannot be captured; the stroke still works without capture. */
 const capture = (element: Element, pointer: number) => { try { element.setPointerCapture(pointer); } catch { /* Not capturable. */ } };
 const SELECTION_FALLBACK = "#4a6cf7";
-/** The student's accent, read once from the theme: a canvas cannot read a CSS variable itself. */
+/** Split very long continuous strokes so perfect-freehand stays 60fps on the live canvas. */
+const LONG_STROKE_SPLIT = 4096;
+/** The student's accent, read from the theme: accepts hex, rgb/rgba, oklch, hsl. */
 const accentOf = (element: Element | null) => {
   if (!element || typeof getComputedStyle === "undefined") return SELECTION_FALLBACK;
   const style = getComputedStyle(element);
   const value = style.getPropertyValue("--aloft-accent").trim() || style.getPropertyValue("--accent-primary").trim();
-  return /^#[0-9a-f]{6}$/i.test(value) ? value : SELECTION_FALLBACK;
+  return value || SELECTION_FALLBACK;
 };
+const isPenEraserButton = (native: PointerEvent) =>
+  native.pointerType === "pen" && (native.button === 5 || (native.buttons & 32) !== 0 || native.button === 2 || (native.buttons & 2) !== 0);
 
 export default function InkCanvas(props: InkCanvasProps) {
   const base = useRef<HTMLCanvasElement>(null);
@@ -134,8 +138,11 @@ export default function InkCanvas(props: InkCanvasProps) {
       if (d) ctx.fill(new Path2D(d));
       ctx.globalAlpha = 1;
     } else if (g.kind === "lasso" && g.path.length > 1) {
-      ctx.setLineDash([5 / zoom, 4 / zoom]); ctx.strokeStyle = selectionColor(); ctx.lineWidth = 1.4 / zoom; ctx.fillStyle = `${selectionColor()}10`;
-      ctx.beginPath(); g.path.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+      const sel = selectionColor();
+      ctx.setLineDash([5 / zoom, 4 / zoom]); ctx.strokeStyle = sel; ctx.lineWidth = 1.4 / zoom; ctx.fillStyle = sel;
+      ctx.beginPath(); g.path.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); ctx.closePath();
+      ctx.save(); ctx.globalAlpha = 0.08; ctx.fill(); ctx.restore();
+      ctx.stroke(); ctx.setLineDash([]);
     }
   };
   const requestLive = () => { if (!frame.current) frame.current = requestAnimationFrame(drawLive); };
@@ -165,7 +172,31 @@ export default function InkCanvas(props: InkCanvasProps) {
     drawBase();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- drawing reads the latest props through a ref
   }), [props.scene]);
-  useEffect(() => () => { if (frame.current) cancelAnimationFrame(frame.current); }, []);
+  useEffect(() => {
+    const baseEl = base.current;
+    const liveEl = live.current;
+    const onBlur = () => {
+      penPointer.current = null;
+      touches.current.clear();
+      pagePinch.current = null;
+    };
+    window.addEventListener("blur", onBlur);
+    const observer = typeof MutationObserver !== "undefined" ? new MutationObserver(() => {
+      accent.current = null;
+      if (latest.current.selection.length) drawBase();
+    }) : null;
+    observer?.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode", "data-surface-polarity", "style", "class"] });
+    return () => {
+      window.removeEventListener("blur", onBlur);
+      observer?.disconnect();
+      if (frame.current) cancelAnimationFrame(frame.current);
+      penPointer.current = null;
+      for (const canvas of [baseEl, liveEl]) {
+        if (canvas) { canvas.width = 0; canvas.height = 0; }
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- unmount cleanup & theme observer
+  }, []);
 
   // Read the transform once per event, even when it carries many digitizer samples.
   const pointMapper = () => {
@@ -195,8 +226,13 @@ export default function InkCanvas(props: InkCanvasProps) {
   };
   const endStroke = () => {
     const p = latest.current;
-    if (gesture.current?.kind === "draw") p.scene.cancel();
-    if (gesture.current?.kind === "erase") p.scene.endSweep();
+    const kind = gesture.current?.kind;
+    if (kind === "draw") p.scene.cancel();
+    else if (kind === "erase") p.scene.endSweep();
+    else if (kind === "move" || kind === "lasso") {
+      gesture.current = null;
+      drawBase();
+    }
   };
 
   const onPointerDown = (event: React.PointerEvent<HTMLCanvasElement>) => {
@@ -204,9 +240,11 @@ export default function InkCanvas(props: InkCanvasProps) {
     const native = event.nativeEvent;
     if (native.pointerType === "pen") p.onPenSeen?.();
     if (native.pointerType === "touch") {
+      // Ignore palms resting while a pen is actively down — before mutating touch state.
+      if (penPointer.current !== null) return;
       // The first finger down means no other finger is: a lift that never arrived must not leave one counted.
       if (native.isPrimary) { touches.current.clear(); pagePinch.current = null; }
-      if (penPointer.current !== null || touches.current.size >= 2) return;
+      if (touches.current.size >= 2) return;
       touches.current.set(native.pointerId, { x: native.clientX, y: native.clientY });
       // Two fingers always move the view. One finger writes only in Write mode, when the page is not pen-only.
       if (touches.current.size > 1 || p.tool.penOnly || p.mode === "read") {
@@ -245,7 +283,7 @@ export default function InkCanvas(props: InkCanvasProps) {
       return;
     }
     if (p.selection.length) p.onSelection([]);
-    const tool = native.pointerType === "pen" && native.button === 5 && p.tool.buttonErases ? "eraser" : p.tool.tool;
+    const tool = isPenEraserButton(native) && p.tool.buttonErases ? "eraser" : p.tool.tool;
     if (tool === "eraser") { gesture.current = { kind: "erase", pointer: native.pointerId, started: native.timeStamp, points: [], path: [point], last: point }; p.scene.beginSweep(); eraseAlong([point]); requestLive(); return; }
     if (tool === "lasso") { gesture.current = { kind: "lasso", pointer: native.pointerId, started: native.timeStamp, points: [], path: [point] }; return; }
     const style = brushOf({ ...p.tool, tool }, native.pointerType === "pen" ? "pen" : native.pointerType === "touch" ? "touch" : "mouse");
@@ -299,7 +337,19 @@ export default function InkCanvas(props: InkCanvasProps) {
     if (g.kind === "draw") {
       const samples = events.map((e) => sample(e, toPage(e), g.started));
       g.points.push(...samples);
-      try { if (!g.style?.shape) p.scene.append(samples); }
+      try {
+        if (!g.style?.shape) {
+          p.scene.append(samples);
+          // Continue very long strokes cleanly into a new stroke to keep live rendering 60fps.
+          if (g.points.length >= LONG_STROKE_SPLIT && g.style) {
+            const boundary = g.points[g.points.length - 1];
+            p.scene.end();
+            p.scene.begin(g.style);
+            p.scene.append([boundary]);
+            g.points = [boundary];
+          }
+        }
+      }
       catch { p.scene.cancel(); gesture.current = null; }
     } else {
       const points = events.map(toPage), previous = g.last;
@@ -334,6 +384,7 @@ export default function InkCanvas(props: InkCanvasProps) {
    */
   const finish = (native: PointerEvent, cancelledEvent: boolean, lifted = true) => {
     const g = gesture.current, p = latest.current;
+    if (native.pointerId === penPointer.current) penPointer.current = null;
     if (!g || g.pointer !== native.pointerId) return;
     const cancelled = cancelledEvent && native.pointerType === "touch";
     // `lifted` is false when the lift was never heard: this event is a later press or hover, not a point of the gesture.

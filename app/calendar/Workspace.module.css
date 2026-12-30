@@ -996,7 +996,7 @@
   margin-bottom: 18px;
   min-width: 0;
 }
-.field :is(input, textarea) {
+.field :is(input, textarea, select) {
   border: 1px solid var(--border-subtle);
   background: var(--input-bg);
   color: var(--text-primary);
@@ -1012,7 +1012,7 @@
 .field :is(input, textarea)::placeholder {
   color: var(--ws-quiet, var(--text-secondary));
 }
-.field :is(input, textarea):focus {
+.field :is(input, textarea, select):focus {
   border-color: var(--accent-text);
   outline: none;
   box-shadow: 0 0 0 2px var(--accent-primary-dim);
@@ -1092,6 +1092,7 @@
   border-radius: 50%;
 }
 .editorFooter {
+  justify-content: flex-end;
   gap: 10px;
   border-top: 1px solid var(--border-subtle);
   padding-top: 18px;

@@ -578,8 +578,8 @@ function EventForm({
           )}
           {!sharedCalendarId && (
             <label className={styles.field} data-simple-hide>
-              <span>
-                <Bell size={14} /> Reminder
+              <span className="inline-flex items-center gap-1.5">
+                <Bell size={14} aria-hidden="true" /> Reminder
               </span>
               <select
                 aria-label="Basic reminder"

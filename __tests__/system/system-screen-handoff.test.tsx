@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SystemScreen } from "@/app/system/components/SystemScreen";
+import { setSuperSimple } from "@/app/components/super-simple/SuperSimple";
 import { preparePlannerHandoff } from "@/lib/ai/sylvie/planner-bridge";
 import { consumePlannerHandoff, discardPlannerHandoff, openPlannerHandoff } from "@/lib/ai/sylvie/planner-handoff-client";
 
@@ -61,5 +62,20 @@ describe("Planner request account boundaries", () => {
     fireEvent.click(screen.getByRole("button", { name: "New chat" }));
     expect(screen.getByRole("tab", { name: "CONVERSATION" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("Conversation")).toBeInTheDocument();
+  });
+
+  it("keeps the Planner tab switcher visible and functional in Super Simple / mobile mode", () => {
+    act(() => setSuperSimple(true));
+    try {
+      render(<SystemScreen />);
+      const tablist = screen.getByRole("tablist", { name: "Sylvie mode" });
+      expect(tablist.hasAttribute("data-simple-hide")).toBe(false);
+      fireEvent.click(screen.getByRole("tab", { name: "PLANNER" }));
+      expect(screen.getByRole("tab", { name: "PLANNER" })).toHaveAttribute("aria-selected", "true");
+      expect(screen.queryByText("Conversation")).not.toBeInTheDocument();
+      expect(screen.getByText("No carried request")).toBeInTheDocument();
+    } finally {
+      act(() => setSuperSimple(false));
+    }
   });
 });

@@ -111,6 +111,8 @@ export function configured() {
     return false;
   }
 }
+/** Whether optional Google Drive cloud backup/sync is configured on this server. Local Notes work regardless. */
+export const driveConfigured = configured;
 /** Isolate staging/production discovery even when both use the same Google app and numeric user IDs. */
 export const driveRealm = () => sha(publicOrigin());
 /** Exact server-provided deployment identities, never arbitrary *.vercel.app

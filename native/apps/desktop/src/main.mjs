@@ -22,6 +22,7 @@ import { runWorldCheck } from "./checks/world-check.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const WEB_ROOT = path.resolve(here, "../../sylf/dist");
+const APP_ICON = path.resolve(here, "../assets/icon.png");
 const DEV_URL = parseDevUrl(process.env.SYLF_DESKTOP_DEV_URL);
 const SELF_TEST = process.argv.includes("--sylf-self-test");
 const DESIGN_CHECK = process.argv.includes("--sylf-design-check");
@@ -94,6 +95,7 @@ function createWindow(query = "") {
     minHeight: 520,
     show: false,
     title: "Sylf",
+    icon: APP_ICON,
     // Matches the default theme's grounds, so a cold launch never flashes the wrong polarity before the app paints.
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#12141d" : "#e4eaf1",
     webPreferences: { ...SECURE_WEB_PREFERENCES, preload: path.join(here, "preload.cjs") },
@@ -122,6 +124,8 @@ function createBackend(origin, vault = createSessionVault(safeStorage, path.join
 /** The loopback fixture, when a check runs on it: the workspace check reads what Sylvie's requests carried. */
 let fixtureHandle = null;
 app.whenReady().then(async () => {
+  // macOS ignores a window's icon; the dock takes it here.
+  app.dock?.setIcon(APP_ICON);
   session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
     callback(isAppPermission(permission, details.isMainFrame, details.requestingUrl, contents.getURL(), DEV_URL));
   });

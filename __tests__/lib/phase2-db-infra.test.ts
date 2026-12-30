@@ -317,7 +317,17 @@ describe("Phase 2 DB, Pool, Proxy, Cache, Config & Lean Sessions Regression Suit
       expect(workspaceMod.studentWorkspaceEnabled).toBe(configMod.studentWorkspaceEnabled);
       expect(workspaceMod.studentReadiness).toBe(configMod.studentReadiness);
 
-      expect(configMod.studentWorkspaceEnabled({})).toBe(false);
+      expect(configMod.studentWorkspaceEnabled({})).toBe(true);
+      expect(
+        configMod.studentWorkspaceEnabled({
+          PLANNER_V2_STUDENT_WORKSPACE_ENABLED: "false",
+        })
+      ).toBe(false);
+      expect(
+        configMod.studentWorkspaceEnabled({
+          PLANNER_V2_DURABLE_CORE_ENABLED: "false",
+        })
+      ).toBe(false);
       expect(
         configMod.studentWorkspaceEnabled({
           PLANNER_V2_DURABLE_CORE_ENABLED: "true",

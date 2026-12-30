@@ -5,7 +5,11 @@ import { TimezoneService } from "@/lib/timezone-service";
 import { xpForNextLevel, getWeeklyBounds, calculateWeeklyQuestReward } from "@/lib/game-engine";
 import { formatScholarId } from "@/lib/scholar-id";
 import { getCognitiveEffects } from "@/lib/cognitive-stats";
-import { storedStudySeconds, studySessionIsRunning } from "@/lib/session-math";
+import { summarizeOwnerStudySessions } from "@/lib/session-math";
+import {
+  buildOwnerTodayAndOpenSessionsQuery,
+  readPubliclyActiveSessionRows,
+} from "@/lib/active-study-server";
 import { toCompactUserMediaUrl } from "@/lib/user-media";
 import { resourcesStatusOf } from "@/lib/resources/server/access";
 import { projectQuestDuration } from "@/lib/planner/v2/quest-read";
@@ -161,6 +165,9 @@ interface TodaySessionRow {
   startedAt: Date;
   endedAt: Date | null;
   executionState: string | null;
+  runningSince?: Date | null;
+  executionContext?: unknown;
+  subject?: { name: string } | null;
 }
 
 interface FriendPrivacy {
@@ -199,20 +206,17 @@ function deriveStatsAndSessionMaps(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   user: Record<string, any>,
   todaySessions: TodaySessionRow[],
-  now: Date
+  now: Date,
+  todayDate?: string
 ) {
-  let completedTodaySeconds = 0;
-  let todayStudySeconds = 0;
-  let activeSessionStartedAt: string | null = null;
-  const activeTime = todaySessions.find((s) => s.executionState === "PAUSED" || studySessionIsRunning(s));
+  const sessionSummary = summarizeOwnerStudySessions(todaySessions, todayDate);
   const subjectTodaySeconds = new Map<number, number>();
   const questTodaySeconds = new Map<number, number>();
 
   for (const s of todaySessions) {
-    const seconds = storedStudySeconds(s);
-    todayStudySeconds += seconds;
-    if (s.endedAt || s.executionState === "ENDED") completedTodaySeconds += seconds;
-    if (studySessionIsRunning(s) && !activeSessionStartedAt) activeSessionStartedAt = s.startedAt.toISOString();
+    const ctx = s.executionContext as { actualCivilDate?: string } | null | undefined;
+    const belongsToToday = !todayDate || !ctx?.actualCivilDate || ctx.actualCivilDate === todayDate;
+    if (!belongsToToday) continue;
 
     if (s.subjectId != null) {
       const subSec = s.durationSeconds || s.durationMinutes * 60 || 0;
@@ -232,7 +236,6 @@ function deriveStatsAndSessionMaps(
     }
   }
 
-  const todayStudyMinutes = Math.floor(todayStudySeconds / 60);
   const scholarId = user.scholarId || formatScholarId(user.id);
   const xpToNextLevel = xpForNextLevel(user.level);
   const {
@@ -259,14 +262,7 @@ function deriveStatsAndSessionMaps(
     xpToNextLevel,
     hasPassword,
     effectiveMaxHp,
-    completedTodaySeconds,
-    todayStudySeconds,
-    todayStudyMinutes,
-    activeSessionStartedAt,
-    activeSessionId: activeTime?.id ?? null,
-    activeSessionSubjectId: activeTime?.subjectId ?? null,
-    activeSessionQuestId: activeTime?.questId ?? null,
-    activeSessionStudySeconds: activeTime?.durationSeconds ?? 0,
+    ...sessionSummary,
   };
 
   return {
@@ -493,20 +489,11 @@ async function readFriendStudyAggregates(
         )
       GROUP BY "userId"
     `.catch(studyAggregateFailed),
-    prisma.$queryRaw<Array<{ userId: number; startedAt: Date }>>`
-      SELECT "userId", MAX("startedAt") AS "startedAt"
-      FROM "StudySession"
-      WHERE "userId" = ANY(${friendIds}::int[])
-        AND "endedAt" IS NULL
-        AND (
-          "executionState" = 'RUNNING'
-          OR (
-            "executionState" IS NULL
-            AND ("startedAt" >= ${threeMinAgo} OR ("durationSeconds" > 0 AND "startedAt" >= ${twelveHoursAgo}))
-          )
-        )
-      GROUP BY "userId"
-    `.catch(studyAggregateFailed),
+    readPubliclyActiveSessionRows(friendIds, {
+      threeMinAgo,
+      twelveHoursAgo,
+      onError: studyAggregateFailed,
+    }),
   ]);
 }
 
@@ -553,25 +540,9 @@ async function executeHomeBootstrap(userId: number, mode: BootstrapMode) {
         },
   });
 
-  const todaySessionsPromise = prisma.studySession.findMany({
-    where: {
-      userId,
-      OR: [
-        { executionState: null, startedAt: { gte: todayStart } },
-        { executionState: { not: null }, executionContext: { path: ["actualCivilDate"], equals: today } },
-      ],
-    },
-    select: {
-      id: true,
-      subjectId: true,
-      questId: true,
-      durationMinutes: true,
-      durationSeconds: true,
-      startedAt: true,
-      endedAt: true,
-      executionState: true,
-    },
-  });
+  const todaySessionsPromise = prisma.studySession.findMany(
+    buildOwnerTodayAndOpenSessionsQuery(userId, todayStart, today)
+  );
 
   const questsTodayPromise = prisma.quest.findMany({
     where: { userId, scheduledFor: today },
@@ -742,7 +713,7 @@ async function executeHomeBootstrap(userId: number, mode: BootstrapMode) {
       tenacity,
       subjectTodaySeconds,
       questTodaySeconds,
-    } = deriveStatsAndSessionMaps(user, todaySessions, now);
+    } = deriveStatsAndSessionMaps(user, todaySessions, now, today);
 
     const schedule = {
       dailyGoalMinutes: dailyGoalMinutes ?? 120,
@@ -977,7 +948,7 @@ async function executeHomeBootstrap(userId: number, mode: BootstrapMode) {
     twelveHoursAgo
   );
 
-  const { stats, tenacity, questTodaySeconds } = deriveStatsAndSessionMaps(user, todaySessions, now);
+  const { stats, tenacity, questTodaySeconds } = deriveStatsAndSessionMaps(user, todaySessions, now, today);
 
   const quests = questsTodayRows.map((q) => ({
     ...projectQuestDuration(q),

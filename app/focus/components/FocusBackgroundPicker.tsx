@@ -20,17 +20,22 @@ import {
   Compass,
   ArrowUpRight,
   User,
+  Monitor,
+  Smartphone,
 } from "lucide-react";
 import {
   FocusBackgroundCatalog,
   FocusBackgroundCategoryClient,
   FocusBackgroundClient,
   CANONICAL_CLASSIC_SLUG,
+  formatBackdropDisplayName,
 } from "@/lib/focus-background-client";
 import {
   FocusBackgroundSource,
+  FocusBackgroundViewport,
   UserFocusBackgroundClient,
-  resolveEffectiveTimerPosition,
+  detectBackdropViewport,
+  normalizeBackdropViewport,
 } from "@/lib/focus-background-types";
 import { useAuth } from "@/app/components/AuthProvider";
 
@@ -53,6 +58,7 @@ interface FocusBackgroundPickerProps {
   activeSource?: FocusBackgroundSource;
   activeCustomBackground?: UserFocusBackgroundClient | null;
   onSelectCustomBackground?: (bg: UserFocusBackgroundClient) => Promise<boolean>;
+  currentViewport?: FocusBackgroundViewport;
 }
 
 export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
@@ -69,9 +75,40 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
   activeSource = "classic",
   activeCustomBackground = null,
   onSelectCustomBackground,
+  currentViewport: currentViewportProp,
 }: FocusBackgroundPickerProps) {
+  const currentViewport = currentViewportProp ?? detectBackdropViewport();
+  const filteredCatalog = useMemo<FocusBackgroundCatalog>(
+    () => ({
+      categories: catalog.categories
+        .map((cat) =>
+          cat.slug === CANONICAL_CLASSIC_SLUG
+            ? cat
+            : {
+                ...cat,
+                backgrounds: cat.backgrounds.filter(
+                  (bg) => normalizeBackdropViewport(bg.viewport) === currentViewport
+                ),
+              }
+        )
+        .filter((cat) => {
+          if (cat.slug === CANONICAL_CLASSIC_SLUG) return true;
+          const cleanName = cat.name.trim();
+          const isPlaceholder = !cleanName || /^[-–—]+$/.test(cleanName);
+          return !isPlaceholder && cat.backgrounds.length > 0;
+        }),
+    }),
+    [catalog, currentViewport]
+  );
+  const filteredCustomBackgrounds = useMemo(
+    () =>
+      userCustomBackgrounds.filter(
+        (bg) => normalizeBackdropViewport(bg.viewport) === currentViewport
+      ),
+    [userCustomBackgrounds, currentViewport]
+  );
   // Check auth state
-  let authUser: any = null;
+  let authUser: ReturnType<typeof useAuth>["user"] = null;
   try {
     const auth = useAuth();
     authUser = auth?.user ?? null;
@@ -186,12 +223,12 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
 
   // List of all active tab slugs for ARIA arrow-key keyboard navigation
   const allTabSlugs = useMemo(() => {
-    const slugs = catalog.categories.map((c) => c.slug);
-    if (authUser || userCustomBackgrounds.length > 0) {
+    const slugs = filteredCatalog.categories.map((c) => c.slug);
+    if (authUser || filteredCustomBackgrounds.length > 0) {
       slugs.push(MY_BACKGROUNDS_SLUG);
     }
     return slugs;
-  }, [catalog.categories, authUser, userCustomBackgrounds.length]);
+  }, [filteredCatalog.categories, authUser, filteredCustomBackgrounds.length]);
 
   // Roving tabindex arrow-key handler for ARIA tablist
   const handleTabKeyDown = (
@@ -229,8 +266,8 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
 
   // Locate the currently viewed official category
   const currentCategory =
-    catalog.categories.find((c) => c.slug === selectedCategorySlug) ||
-    catalog.categories[0] || {
+    filteredCatalog.categories.find((c) => c.slug === selectedCategorySlug) ||
+    filteredCatalog.categories[0] || {
       id: 0,
       slug: CANONICAL_CLASSIC_SLUG,
       name: "Classic Sylf",
@@ -300,15 +337,25 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                   <Compass className="w-5 h-5" />
                 </div>
                 <div>
-                  <h2
-                    id="focus-bg-picker-title"
-                    className="text-lg sm:text-xl font-bold tracking-wider text-text-primary uppercase leading-tight"
-                    style={{ fontFamily: "var(--aloft-font-interface)" }}
-                  >
-                    Backdrops
-                  </h2>
+                  <div className="flex items-center gap-2">
+                    <h2
+                      id="focus-bg-picker-title"
+                      className="text-lg sm:text-xl font-bold tracking-wider text-text-primary uppercase leading-tight"
+                      style={{ fontFamily: "var(--aloft-font-interface)" }}
+                    >
+                      Backdrops
+                    </h2>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-sans font-bold uppercase tracking-wider bg-white/10 text-text-secondary border border-white/10">
+                      {currentViewport === "mobile" ? (
+                        <Smartphone className="w-3 h-3" aria-hidden="true" />
+                      ) : (
+                        <Monitor className="w-3 h-3" aria-hidden="true" />
+                      )}
+                      {currentViewport === "mobile" ? "Mobile" : "Desktop"}
+                    </span>
+                  </div>
                   <p data-simple-hide className="text-xs text-text-muted">
-                    Choose an atmosphere for your study session • Press{" "}
+                    Choose an atmosphere for your {currentViewport} viewport • Press{" "}
                     <kbd className="px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-mono text-text-secondary">
                       Esc
                     </kbd>{" "}
@@ -341,7 +388,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
               className="px-6 py-3 border-b border-white/5 flex items-center gap-2 overflow-x-auto no-scrollbar"
             >
               {/* Official Catalog Tabs */}
-              {catalog.categories.map((cat) => {
+              {filteredCatalog.categories.map((cat) => {
                 const isSelectedTab = !isMyBackgroundsTab && cat.slug === selectedCategorySlug;
                 const isCurrentCategoryActive =
                   (isClassic && cat.slug === CANONICAL_CLASSIC_SLUG) ||
@@ -381,7 +428,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
               })}
 
               {/* Personal Library Tab (Phase 5B) */}
-              {(authUser || userCustomBackgrounds.length > 0) && (
+              {(authUser || filteredCustomBackgrounds.length > 0) && (
                 <button
                   id={`tab-${MY_BACKGROUNDS_SLUG}`}
                   role="tab"
@@ -403,7 +450,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                       isMyBackgroundsTab ? "bg-black/30 text-white" : "bg-white/10 text-text-muted"
                     }`}
                   >
-                    {userCustomBackgrounds.length}
+                    {filteredCustomBackgrounds.length}
                   </span>
                   {activeSource === "custom" && (
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]" />
@@ -422,7 +469,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
             >
               {isMyBackgroundsTab ? (
                 /* ─── Personal Custom Backgrounds Tab ────────────────────────── */
-                userCustomBackgrounds.length === 0 ? (
+                filteredCustomBackgrounds.length === 0 ? (
                   <div className="py-16 text-center text-text-muted max-w-md mx-auto">
                     <div className="w-12 h-12 rounded-2xl bg-accent-primary/10 border border-accent-primary/30 flex items-center justify-center mx-auto mb-3 text-accent-light">
                       <Sparkles className="w-6 h-6" />
@@ -431,11 +478,11 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                       className="text-base font-bold text-text-primary uppercase tracking-wider mb-1"
                       style={{ fontFamily: "var(--aloft-font-interface)" }}
                     >
-                      No Personal Backgrounds
+                      No Personal {currentViewport === "mobile" ? "Mobile " : ""}Backgrounds
                     </h3>
                     <p data-simple-hide className="text-xs text-text-muted mb-5 leading-relaxed">
-                      Upload and frame your personal study environments in Settings to use them as
-                      custom Focus Timer backdrops.
+                      Upload and frame your personal study environments in Settings to use them on
+                      this {currentViewport} viewport.
                     </p>
                     <Link
                       href="/settings/focus-backgrounds"
@@ -450,7 +497,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                   <div>
                     <div className="flex items-center justify-between mb-4">
                       <p data-simple-hide className="text-xs text-text-muted">
-                        Personal environments from your private library
+                        Personal {currentViewport} environments from your private library
                       </p>
                       <Link
                         href="/settings/focus-backgrounds"
@@ -463,14 +510,13 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {userCustomBackgrounds.map((bg) => {
+                      {filteredCustomBackgrounds.map((bg) => {
                         const isSelected =
                           activeSource === "custom" && activeCustomBackground?.id === bg.id;
                         const isProcessing =
                           selectingBgId === bg.id || (isSelected && isPreloadingImage);
                         const focalX = typeof bg.focalX === "number" ? bg.focalX : 0.5;
                         const focalY = typeof bg.focalY === "number" ? bg.focalY : 0.5;
-                        const effective = resolveEffectiveTimerPosition(bg.timerPosition, bg.focalX);
 
                         return (
                           <div
@@ -491,8 +537,12 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                             }}
                             aria-pressed={isSelected}
                           >
-                            {/* 16:9 Thumbnail Preview */}
-                            <div className="aspect-video rounded-xl relative overflow-hidden bg-bg-abyss border border-white/10">
+                            {/* Thumbnail Preview */}
+                            <div
+                              className={`${
+                                currentViewport === "mobile" ? "aspect-[9/14]" : "aspect-video"
+                              } rounded-xl relative overflow-hidden bg-bg-abyss border border-white/10`}
+                            >
                               {bg.signedUrl ? (
                                 /* eslint-disable-next-line @next/next/no-img-element */
                                 <img
@@ -510,16 +560,6 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                                   No Preview
                                 </div>
                               )}
-
-                              {/* Dimension Tag */}
-                              <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-[9px] font-mono text-white/90 border border-white/10">
-                                {bg.width >= 3840 ? "4K" : `${bg.width}×${bg.height}`}
-                              </div>
-
-                              {/* Docking Position Tag */}
-                              <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-[9px] font-mono uppercase text-white/90 border border-white/10">
-                                Dock: {effective}
-                              </div>
 
                               {/* Selected Checkmark or Spinner */}
                               {isProcessing ? (
@@ -539,7 +579,7 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                                 className="font-bold text-sm tracking-wide text-text-primary truncate"
                                 style={{ fontFamily: "var(--aloft-font-interface)" }}
                               >
-                                {bg.name}
+                                {formatBackdropDisplayName(bg.name)}
                               </h4>
 
                               {isSelected && (
@@ -658,8 +698,12 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                         }}
                         aria-pressed={isSelected}
                       >
-                        {/* 16:9 Thumbnail Image */}
-                        <div className="aspect-video rounded-xl relative overflow-hidden bg-bg-abyss border border-white/10">
+                        {/* Thumbnail Image */}
+                        <div
+                          className={`${
+                            currentViewport === "mobile" ? "aspect-[9/14]" : "aspect-video"
+                          } rounded-xl relative overflow-hidden bg-bg-abyss border border-white/10`}
+                        >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={bg.publicUrl}
@@ -671,11 +715,6 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                             loading="lazy"
                             decoding="async"
                           />
-
-                          {/* Resolution Pill Tag */}
-                          <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-[9px] font-mono text-white/90 border border-white/10">
-                            {bg.width >= 3840 ? "4K" : `${bg.width}×${bg.height}`}
-                          </div>
 
                           {/* Selected Checkmark Badge or Loading Spinner */}
                           {isProcessing ? (
@@ -719,8 +758,8 @@ export const FocusBackgroundPicker = memo(function FocusBackgroundPicker({
                   {isClassic
                     ? "Classic Sylf"
                     : activeSource === "custom"
-                    ? activeCustomBackground?.name || "Personal Wallpaper"
-                    : activeBackground?.name || "Official Wallpaper"}
+                    ? formatBackdropDisplayName(activeCustomBackground?.name, "Personal Wallpaper")
+                    : formatBackdropDisplayName(activeBackground?.name, "Official Wallpaper")}
                 </span>
               </div>
 

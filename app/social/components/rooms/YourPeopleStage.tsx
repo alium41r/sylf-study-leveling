@@ -18,6 +18,7 @@ import type {
   StoryItem,
 } from "@/lib/social-rooms";
 import { extractProfileStyle } from "@/lib/profile-style";
+import { deriveLiveFriendStudySeconds as getLiveFriendSeconds } from "@/lib/session-math";
 import { DecoratedAvatar } from "@/app/components/profile/ProfileVisuals";
 import { SimpleSwap } from "@/app/components/super-simple";
 import styles from "./ChannelsStage.module.css";
@@ -63,17 +64,6 @@ export function formatStudyHHMMSS(totalSeconds: number): string {
   const secs = safe % 60;
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(hrs)}:${pad(mins)}:${pad(secs)}`;
-}
-
-function getLiveFriendSeconds(friend: SocialFriend, nowMs: number): number {
-  if (friend.isStudying && friend.activeSessionStartedAt) {
-    const started = new Date(friend.activeSessionStartedAt).getTime();
-    if (Number.isFinite(started)) {
-      const elapsed = Math.max(0, Math.floor((nowMs - started) / 1000));
-      return (friend.completedTodaySeconds ?? friend.todaySeconds) + elapsed;
-    }
-  }
-  return friend.todaySeconds;
 }
 
 export function YourPeopleStage({
@@ -454,7 +444,9 @@ export function YourPeopleStage({
         {friends.length === 0 ? (
           <p className={styles.emptyFriendsCopy}>
             <SimpleSwap simple={<>No friends yet</>}>
-              No friends yet. Add someone by username, or accept a request below.
+              {requests.length > 0
+                ? "No friends yet. Add someone by username, or accept a request above."
+                : "No friends yet. Add someone by username to get started."}
             </SimpleSwap>
           </p>
         ) : (

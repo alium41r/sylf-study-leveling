@@ -300,28 +300,54 @@
   }
 }
 
-/* ─── Super Simple: one calm, large list ───────────────────── */
+/* ─── Super Simple: calm, compact 2-column grid that fits phone & desktop ── */
 .panelGrid.panelGridSimple {
   grid-template-columns: minmax(0, 1fr);
-  max-width: 440px;
+  max-width: 560px;
   margin-inline: auto;
 }
 
 .categoryTilesSimple {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .categoryTiles.categoryTilesSimple .tile {
   flex-direction: row;
   justify-content: flex-start;
-  gap: 16px;
-  padding: 22px;
-  min-height: 72px;
+  gap: 10px;
+  padding: 12px 14px;
+  min-height: 54px;
+}
+
+/* When the non-danger tiles have an odd count (e.g. 7 tiles before Logout), let the last one span cleanly. */
+.categoryTiles.categoryTilesSimple .tile:not(.tileDanger):nth-last-child(2):nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.categoryTiles.categoryTilesSimple .tileDanger {
+  grid-column: 1 / -1;
+  justify-content: center;
 }
 
 .categoryTilesSimple .tileLabel {
-  font-size: 1.0625rem;
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+@media (min-width: 640px) {
+  .categoryTilesSimple {
+    gap: 10px;
+  }
+
+  .categoryTiles.categoryTilesSimple .tile {
+    padding: 16px 18px;
+    min-height: 64px;
+  }
+
+  .categoryTilesSimple .tileLabel {
+    font-size: 1rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

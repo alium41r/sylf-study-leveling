@@ -144,7 +144,7 @@ export function SpacesSwitcher({
           tabIndex={-1}
           aria-hidden="true"
           data-testid="spaces-outside"
-          className="pointer-events-auto fixed inset-0 cursor-default bg-transparent"
+          className="pointer-events-auto fixed inset-0 cursor-default bg-bg-overlay/30 backdrop-blur-[2px]"
           onClick={() => close()}
         />
       ) : null}
@@ -172,7 +172,7 @@ export function SpacesSwitcher({
             />
             <motion.div
               aria-hidden="true"
-              className="pointer-events-none absolute left-0 top-0 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)]"
+              className="pointer-events-none absolute left-0 top-0 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-raised)]"
               style={{ width: expanded, height: SWITCHER_CONTROL, transformOrigin: "left center" }}
               initial={false}
               animate={{ scaleX: open || reduced ? 1 : start, opacity: open ? 1 : 0 }}

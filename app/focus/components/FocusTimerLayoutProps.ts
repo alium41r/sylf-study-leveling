@@ -15,6 +15,7 @@ import type {
   TimerDensity,
   TimerHeight,
 } from "@/lib/focus-timer-customization";
+import type { TimerDragConfig } from "./DraggableTimerFrame";
 
 /** Person-chosen placement from System Hub → Backdrops; unset keeps the backdrop's. */
 export interface FocusTimerPlacement {
@@ -76,6 +77,7 @@ export interface FocusTimerLayoutProps {
   category: FocusBackgroundCategoryClient;
   layoutKey: string;
   placement?: FocusTimerPlacement;
+  drag?: TimerDragConfig;
   isPreview?: boolean;
 
   // ── Formatting Helper ───────────────────────────────────────

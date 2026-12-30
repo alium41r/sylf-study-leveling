@@ -128,13 +128,32 @@ export class InkScene {
     if (targets.length) this.model.eraseSegments(targets, path.slice(0, 1024).map((p) => ({ x: p.x, y: p.y, radius: Math.max(1, Math.min(100, radius)) })), !!this.sweep);
     return targets.length;
   }
-  /** Strokes with most of their points inside the lasso. */
+  /** Strokes with most of their visible points inside the lasso (shapes and cut segments included). */
   select(polygon: readonly Point[]) {
     if (polygon.length < 3) return [];
     const box = boundsOf(polygon);
     return this.model.strokes().filter((s) => intersects(s.bounds, box)).filter((s) => {
-      const points = s.points.length > 64 ? s.points.filter((_, i) => i % Math.ceil(s.points.length / 64) === 0) : s.points;
-      return points.filter((p) => inside({ x: p[0], y: p[1] }, polygon)).length >= points.length / 2;
+      const pieces = this.piecesOf(s);
+      // Sample along each visible piece (densifying sparse shape edges so a 2-point line or 5-point rectangle tests fairly).
+      const sampled: Point[] = [];
+      for (const piece of pieces) {
+        if (!piece.length) continue;
+        if (piece.length === 1) { sampled.push({ x: piece[0][0], y: piece[0][1] }); continue; }
+        const isSparse = piece.length <= 8;
+        const stride = piece.length > 64 ? Math.ceil(piece.length / 64) : 1;
+        for (let i = 0; i < piece.length; i += stride) {
+          sampled.push({ x: piece[i][0], y: piece[i][1] });
+          if (isSparse && i + 1 < piece.length) {
+            const a = piece[i], b = piece[i + 1];
+            const steps = Math.min(16, Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 24)));
+            for (let k = 1; k < steps; k++) {
+              sampled.push({ x: a[0] + ((b[0] - a[0]) * k) / steps, y: a[1] + ((b[1] - a[1]) * k) / steps });
+            }
+          }
+        }
+      }
+      if (!sampled.length) return false;
+      return sampled.filter((p) => inside(p, polygon)).length >= sampled.length / 2;
     }).map((s) => s.id);
   }
   boundsOf(ids: readonly string[]): Rect | null {

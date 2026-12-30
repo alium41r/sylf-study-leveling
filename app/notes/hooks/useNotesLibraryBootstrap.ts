@@ -1,10 +1,18 @@
 "use client";
 // The Notes library's open/close lifecycle for one signed-in owner, shared by the Notes page and the Workspace canvas. It owns the
-// bootstrap (local replica, Drive connection state, empty-device handoff) and disposes the library when the owner or retry changes.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+// bootstrap (local-first browser replica, optional Drive connection state, empty-device handoff) and disposes the library when the
+// owner or retry changes.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { fetchCachedJSON } from "@/lib/client-data-cache";
-import { NotesLibrary, type NotesCloudConnection } from "@/lib/notes/library";
-import { alternateNotesURL, freshDeploymentNotesURL } from "@/lib/notes/connection-location";
+import {
+  NotesLibrary,
+  type NotesCloudConnection,
+  type NotesStorageMode,
+} from "@/lib/notes/library";
+import {
+  alternateNotesURL,
+  freshDeploymentNotesURL,
+} from "@/lib/notes/connection-location";
 import type { NotesSubject } from "@/app/notes/components/NotesActions";
 
 export const notesMessage = (error: unknown) =>
@@ -28,7 +36,13 @@ export interface NotesLibraryBootstrapOptions {
   onSubjects?: (subjects: NotesSubject[]) => void;
 }
 
-export function useNotesLibraryBootstrap({ ownerId, retry, headerRecoveryFor, onReset, onSubjects }: NotesLibraryBootstrapOptions) {
+export function useNotesLibraryBootstrap({
+  ownerId,
+  retry,
+  headerRecoveryFor,
+  onReset,
+  onSubjects,
+}: NotesLibraryBootstrapOptions) {
   const owner = useRef(ownerId);
   const reset = useRef(onReset);
   const subjectsSink = useRef(onSubjects);
@@ -38,12 +52,15 @@ export function useNotesLibraryBootstrap({ ownerId, retry, headerRecoveryFor, on
     subjectsSink.current = onSubjects;
   });
   const [library, setLibrary] = useState<NotesLibrary>(),
+    [storageMode, setStorageMode] = useState<NotesStorageMode>("local"),
     [connection, setConnection] = useState<NotesCloudConnection | null>(),
     [configured, setConfigured] = useState(false),
+    [driveConfigured, setDriveConfigured] = useState(false),
     [canonicalNotesURL, setCanonicalNotesURL] = useState<string>(),
     [localAccess, setLocalAccess] = useState(false),
     [opening, setOpening] = useState(true),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [internalRetry, setInternalRetry] = useState(0);
   useEffect(() => {
     let disposed = false,
       opened: NotesLibrary | undefined;
@@ -52,6 +69,7 @@ export function useNotesLibraryBootstrap({ ownerId, retry, headerRecoveryFor, on
         setOpening(!!ownerId);
         setError("");
         setConfigured(false);
+        setDriveConfigured(false);
         setConnection(undefined);
         setCanonicalNotesURL(undefined);
         setLocalAccess(false);
@@ -70,12 +88,20 @@ export function useNotesLibraryBootstrap({ ownerId, retry, headerRecoveryFor, on
         headerRecoveryFor === ownerId,
         (result) => {
           if (disposed || owner.current !== ownerId) return false;
-          const canonical = alternateNotesURL(result.notesUrl, window.location.href);
+          const canonical = alternateNotesURL(
+            result.notesUrl,
+            window.location.href
+          );
           setConfigured(result.configured);
+          setDriveConfigured(result.driveConfigured ?? result.configured);
           setConnection(result.connection);
           setCanonicalNotesURL(canonical);
           setLocalAccess(result.localAccess === true || !canonical);
-          if (result.localAccess === true) emptyDeviceTarget = freshDeploymentNotesURL(result.notesUrl, window.location.href);
+          if (result.localAccess === true)
+            emptyDeviceTarget = freshDeploymentNotesURL(
+              result.notesUrl,
+              window.location.href
+            );
           return (!canonical || result.localAccess === true) && !!result.connection;
         },
         () => {
@@ -83,7 +109,8 @@ export function useNotesLibraryBootstrap({ ownerId, retry, headerRecoveryFor, on
           if (!emptyDeviceTarget) return true;
           window.location.replace(emptyDeviceTarget);
           return false;
-        }
+        },
+        { allowLocalFallback: true }
       );
       if (opened) {
         if (disposed) {
@@ -91,16 +118,19 @@ export function useNotesLibraryBootstrap({ ownerId, retry, headerRecoveryFor, on
           return;
         }
         setLibrary(opened);
+        setStorageMode(opened.storageMode);
         // Optional subject associations never hold the Notes opening operation.
         if (subjectsSink.current)
           void fetchCachedJSON<NotesSubject[]>("/api/subjects", undefined, {
             ttlMs: 60000,
             onUpdate: (fresh) => {
-              if (!disposed) subjectsSink.current?.(Array.isArray(fresh) ? fresh : []);
+              if (!disposed)
+                subjectsSink.current?.(Array.isArray(fresh) ? fresh : []);
             },
           })
             .then((loaded) => {
-              if (!disposed) subjectsSink.current?.(Array.isArray(loaded) ? loaded : []);
+              if (!disposed)
+                subjectsSink.current?.(Array.isArray(loaded) ? loaded : []);
             })
             .catch(() => {});
       }
@@ -115,6 +145,26 @@ export function useNotesLibraryBootstrap({ ownerId, retry, headerRecoveryFor, on
       disposed = true;
       if (opened) void opened.dispose().catch(() => {});
     };
-  }, [ownerId, retry, headerRecoveryFor]);
-  return { library, connection, configured, canonicalNotesURL, localAccess, opening, error, setError, owner };
+  }, [ownerId, retry, internalRetry, headerRecoveryFor]);
+
+  const disconnectDrive = useCallback(async () => {
+    if (!library || library.storageMode !== "google-drive") return;
+    await library.disconnectDrive();
+    setInternalRetry((value) => value + 1);
+  }, [library]);
+
+  return {
+    library,
+    storageMode,
+    connection,
+    configured,
+    driveConfigured,
+    canonicalNotesURL,
+    localAccess,
+    opening,
+    error,
+    setError,
+    owner,
+    disconnectDrive,
+  };
 }

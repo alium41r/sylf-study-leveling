@@ -81,18 +81,17 @@ describe("SettingsPanel (System Hub)", () => {
     expect(screen.getByText("Appearance")).toBeTruthy();
   });
 
-  it("keeps only Appearance, Account, Alerts and Logout when on", () => {
+  it("keeps Stats, Rankings, Appearance, Backdrops, Modes, Account, Alerts and Logout when on (hiding Collection and Achievements)", () => {
     on(true);
     renderHub();
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("Appearance")).toBeTruthy();
-    expect(within(dialog).getByText("Account")).toBeTruthy();
-    expect(within(dialog).getByText("Alerts")).toBeTruthy();
+    for (const shown of ["Stats", "Rankings", "Appearance", "Backdrops", "Modes", "Account", "Alerts"]) {
+      expect(within(dialog).getByText(shown)).toBeTruthy();
+    }
     expect(within(dialog).getByText(/log ?out/i)).toBeTruthy();
-    for (const hidden of ["Stats", "Rankings", "Collection"]) {
+    for (const hidden of ["Collection", "Achievements"]) {
       expect(within(dialog).queryByText(hidden)).toBeNull();
     }
-    expect(within(dialog).getAllByRole("button").filter((b) => b.textContent && !/close/i.test(b.getAttribute("aria-label") ?? "")).length).toBeLessThanOrEqual(6);
   });
 });
 
@@ -101,7 +100,7 @@ describe("MobileBottomNav", () => {
   const destinations = () =>
     Array.from(document.querySelectorAll("[data-destination]")).map((el) => el.getAttribute("data-destination"));
 
-  const SIMPLE_TABS = { home: ["today", "objectives", "timer", "social"], workspace: ["notes", "sylvie"] } as const;
+  const SIMPLE_TABS = { home: ["today", "objectives", "calendar", "timer", "social"], workspace: ["notes", "sylvie"] } as const;
 
   it("shows only the simple destinations of the current Space when on", () => {
     on(true);
@@ -139,14 +138,12 @@ describe("MobileBottomNav", () => {
   it("swaps to the simple tabs when the mode turns on after mount (as it does after hydration)", async () => {
     render(
       <SettingsProvider>
-        <MobileBottomNav space="home" {...props} />
+        <MobileBottomNav space="workspace" {...props} />
       </SettingsProvider>,
     );
-    expect(destinations()).toContain("calendar");
+    expect(destinations()).toContain("canvas");
     act(() => setSuperSimple(true));
-    // Behaviour guard only: jsdom finishes exit animations at once, so the real-browser case (Space tabs stranded behind
-    // a pending "wait" exit after hydration) is covered by keying AnimatePresence in MobileBottomNav, checked in a browser.
-    await vi.waitFor(() => expect(destinations()).toEqual(["today", "objectives", "timer", "social"]));
+    await vi.waitFor(() => expect(destinations()).toEqual(["notes", "sylvie"]));
   });
 });
 

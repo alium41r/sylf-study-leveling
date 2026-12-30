@@ -20,6 +20,8 @@ import {
 } from "@/lib/supabase-storage";
 import { rateLimit } from "@/lib/rate-limit";
 import {
+  isValidBackdropViewport,
+  normalizeBackdropViewport,
   normalizeTimerPosition,
   normalizeLayoutKey,
 } from "@/lib/focus-background-types";
@@ -53,6 +55,7 @@ export async function GET(req: NextRequest) {
           userId: bg.userId,
           name: bg.name,
           storagePath: bg.storagePath,
+          viewport: normalizeBackdropViewport(bg.viewport),
           width: bg.width,
           height: bg.height,
           aspectRatio: bg.aspectRatio,
@@ -118,6 +121,15 @@ export async function POST(req: NextRequest) {
     const focalYStr = formData.get("focalY") as string | null;
     const timerPositionStr = formData.get("timerPosition") as string | null;
     const layoutKeyStr = formData.get("layoutKey") as string | null;
+    const viewportStr = formData.get("viewport") as string | null;
+
+    if (viewportStr !== null && viewportStr !== "" && !isValidBackdropViewport(viewportStr)) {
+      return NextResponse.json(
+        { error: "Invalid viewport. Must be 'desktop' or 'mobile'." },
+        { status: 400 }
+      );
+    }
+    const viewport = normalizeBackdropViewport(viewportStr);
 
     if (!file || file.size === 0) {
       return NextResponse.json({ error: "Please select an image file to upload." }, { status: 400 });
@@ -174,7 +186,7 @@ export async function POST(req: NextRequest) {
 
     // 6. Real Decoded Dimension, Resolution & Megapixel Bomb Validation
     const dimensions = extractImageDimensions(buffer);
-    const dimValidation = validateCustomBackgroundDimensions(dimensions, detectedMime);
+    const dimValidation = validateCustomBackgroundDimensions(dimensions, detectedMime, viewport);
     if (!dimValidation.ok) {
       return NextResponse.json(
         { error: dimValidation.error },
@@ -220,6 +232,7 @@ export async function POST(req: NextRequest) {
             userId: session.userId,
             name,
             storagePath,
+            viewport,
             width,
             height,
             aspectRatio,
@@ -266,6 +279,7 @@ export async function POST(req: NextRequest) {
           userId: createdRecord.userId,
           name: createdRecord.name,
           storagePath: createdRecord.storagePath,
+          viewport: normalizeBackdropViewport(createdRecord.viewport),
           width: createdRecord.width,
           height: createdRecord.height,
           aspectRatio: createdRecord.aspectRatio,

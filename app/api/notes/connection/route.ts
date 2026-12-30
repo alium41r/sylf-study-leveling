@@ -1,7 +1,12 @@
 import { prisma } from "@/lib/prisma";
-import { beginOAuth, publicBinding } from "@/lib/notes/server/connections";
+import {
+  beginOAuth,
+  disconnectConnection,
+  publicBinding,
+} from "@/lib/notes/server/connections";
 import {
   configured,
+  driveConfigured,
   publicOrigin,
   notesRequestOrigin,
   requireOrigin,
@@ -16,11 +21,14 @@ export async function GET(req: Request) {
       where: { userId },
     });
     const ready = configured();
+    const isConnected =
+      !!connection?.verifiedAt && connection.status !== "DISCONNECTED";
     return json({
       configured: ready,
+      driveConfigured: driveConfigured(),
       notesUrl: ready ? `${publicOrigin()}/notes` : null,
       localAccess: ready && !!notesRequestOrigin(req),
-      connection: connection?.verifiedAt ? publicBinding(connection) : null,
+      connection: isConnected ? publicBinding(connection) : null,
     });
   } catch (error) {
     return failure(error);
@@ -31,8 +39,15 @@ export async function POST(req: Request) {
     requireOrigin(req);
     const userId = await owner(req);
     const input = await body(req);
-    if (input.action !== "connect" || Object.keys(input).length !== 1)
+    if (
+      Object.keys(input).length !== 1 ||
+      (input.action !== "connect" && input.action !== "disconnect")
+    )
       throw new NotesServerError("Unknown Notes connection command.");
+    if (input.action === "disconnect") {
+      await disconnectConnection(userId);
+      return json({ disconnected: true });
+    }
     return json({ url: await beginOAuth(userId, req) });
   } catch (error) {
     return failure(error);

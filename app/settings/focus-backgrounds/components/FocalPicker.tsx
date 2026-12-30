@@ -2,7 +2,11 @@
 
 /* eslint-disable @next/next/no-img-element -- Blob previews and short-lived signed image URLs are rendered directly. */
 import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
-import { resolveEffectiveTimerPosition, type FocusTimerPosition } from "@/lib/focus-background-types";
+import {
+  resolveEffectiveTimerPosition,
+  type FocusBackgroundViewport,
+  type FocusTimerPosition,
+} from "@/lib/focus-background-types";
 import { TimerMock } from "./BackdropArt";
 import styles from "./Backdrops.module.css";
 
@@ -22,6 +26,7 @@ export function FocalPicker({
   disabled,
   describedBy,
   interactive = true,
+  viewport = "desktop",
 }: {
   url: string | null;
   alt?: string;
@@ -33,6 +38,7 @@ export function FocalPicker({
   describedBy?: string;
   /** False for artwork-less backdrops (Classic): only the timer position is editable. */
   interactive?: boolean;
+  viewport?: FocusBackgroundViewport;
 }) {
   const dragging = useRef(false);
   const point = (event: { clientX: number; clientY: number }, target: HTMLElement) => {
@@ -66,7 +72,10 @@ export function FocalPicker({
     else onChange(focalX, round(focalY + step));
   };
   return (
-    <div className={`${styles.focal} ${url ? "" : styles.classic}`}>
+    <div
+      className={`${styles.focal} ${viewport === "mobile" ? styles.focalMobile : ""} ${url ? "" : styles.classic}`}
+      data-viewport={viewport}
+    >
       {url ? (
         <img src={url} alt={alt} style={{ objectPosition: `${focalX * 100}% ${focalY * 100}%` }} />
       ) : (

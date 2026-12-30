@@ -8,10 +8,12 @@ import {
   TIMER_SIZE_MAX,
   TIMER_SIZE_MIN,
   defaultSurfaceSettings,
+  getRoomBackdropForViewport,
   type TimerDensity,
   type TimerSurface,
   type TimerSurfaceSettings,
 } from "@/lib/focus-timer-customization";
+import type { FocusBackgroundViewport } from "@/lib/focus-background-types";
 import styles from "./Backdrops.module.css";
 
 function sameSettings(a: TimerSurfaceSettings, b: TimerSurfaceSettings) {
@@ -22,12 +24,14 @@ function sameSettings(a: TimerSurfaceSettings, b: TimerSurfaceSettings) {
 export function TimerAdjust({
   surface,
   settings,
+  viewport = "desktop",
   roomOwnKey,
   onChange,
   onReset,
 }: {
   surface: TimerSurface;
   settings: TimerSurfaceSettings;
+  viewport?: FocusBackgroundViewport;
   /** The backdrop "Own" would take: the one being previewed. */
   roomOwnKey: string;
   onChange: (patch: Partial<TimerSurfaceSettings>) => void;
@@ -35,6 +39,7 @@ export function TimerAdjust({
 }) {
   const surfaceName = surface === "room" ? "Focus Room" : "Focus timer";
   const isDefault = sameSettings(settings, defaultSurfaceSettings(surface));
+  const roomBackdrop = getRoomBackdropForViewport(settings, viewport);
   const percent = (value: number) => `${Math.round(value * 100)}%`;
   const commit = (patch: Partial<TimerSurfaceSettings>) => onChange(patch);
   return (
@@ -82,12 +87,15 @@ export function TimerAdjust({
         {surface === "room" && (
           <Segmented<"same" | "own">
             label="Room backdrop"
-            value={settings.backdrop === "same" ? "same" : "own"}
+            value={roomBackdrop === "same" ? "same" : "own"}
             options={[
               { value: "same", label: "Same" },
               { value: "own", label: "Own" },
             ]}
-            onChange={(choice) => commit({ backdrop: choice === "same" ? "same" : roomOwnKey })}
+            onChange={(choice) => {
+              const nextVal = choice === "same" ? "same" : roomOwnKey;
+              commit(viewport === "mobile" ? { mobileBackdrop: nextVal } : { backdrop: nextVal });
+            }}
           />
         )}
       </div>

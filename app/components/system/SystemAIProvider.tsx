@@ -16,15 +16,11 @@ import { AnimatePresence } from "framer-motion";
 import { useAuth } from "../AuthProvider";
 import { useSuperSimple } from "@/app/components/super-simple";
 import { PagePresence, resolvePresence } from "./page-presence";
-import type { QuotaInfo } from "../AiPlannerModal";
+import type { QuotaInfo } from "./quota-types";
 import { fetchCachedJSON } from "@/lib/client-data-cache";
 
 const SystemFab = dynamic(() => import("./SystemFab"), { ssr: false });
 const SystemOverlay = dynamic(() => import("./SystemOverlay"), { ssr: false });
-const LazyAiPlannerModal = dynamic(
-  () => import("../AiPlannerModal").then((m) => m.AiPlannerModal),
-  { ssr: false }
-);
 
 // ============================================================
 // System AI Provider — the client-side intelligence layer.
@@ -81,7 +77,6 @@ export function SystemAIProvider({ children }: { children: ReactNode }) {
   const [overlaySessionId, setOverlaySessionId] = useState<number | null>(null);
   const [chatQuota, setChatQuota] = useState<QuotaInfo | null>(null);
   const [plannerQuota, setPlannerQuota] = useState<QuotaInfo | null>(null);
-  const [plannerOpen, setPlannerOpen] = useState(false);
   const userId = user?.id;
   const [companionPreference, setCompanionPreference] = useState<{
     userId: number;
@@ -168,8 +163,9 @@ export function SystemAIProvider({ children }: { children: ReactNode }) {
   );
 
   const openPlanner = useCallback(() => {
-    setPlannerOpen(true);
-  }, []);
+    setOverlayOpen(false);
+    router.push("/system?tab=planner");
+  }, [router]);
 
   const openWorkspace = useCallback(
     (sessionId?: number | null) => {
@@ -246,23 +242,6 @@ export function SystemAIProvider({ children }: { children: ReactNode }) {
           onClose={closeOverlay}
         />
       ) : null}
-
-      {/* ── Global Planner (launched from any context's quick actions) ── */}
-      {user && plannerOpen && (
-        <LazyAiPlannerModal
-          isOpen={plannerOpen}
-          onClose={() => setPlannerOpen(false)}
-          quota={plannerQuota}
-          onQuotaRefresh={refreshQuotas}
-          sessionId={overlaySessionId}
-          onPlanCreated={(plan: { sessionId?: number } | null | undefined) => {
-            // Keep the overlay's "Open workspace" linked to the thread that
-            // received the generated plan.
-            if (plan?.sessionId) setOverlaySessionId(plan.sessionId);
-            refreshQuotas();
-          }}
-        />
-      )}
     </SystemAIContext.Provider>
   );
 }

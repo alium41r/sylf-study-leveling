@@ -20,6 +20,7 @@ import {
   Trophy,
 } from "lucide-react";
 import { useAuth } from "@/app/components/AuthProvider";
+import { useSuperSimple } from "@/app/components/super-simple";
 import { Segmented } from "@/app/components/aloft/ui";
 import { fetchCachedJSON } from "@/lib/client-data-cache";
 import { HubCard, HubEmpty, HubGrid, HubLink, HubPage, HubSheet, HubSkeleton, HubState, Ring, StatTile } from "../../components/hub";
@@ -90,9 +91,9 @@ const subscribeMinute = (notify: () => void) => {
 const minuteSnapshot = () => Math.floor(Date.now() / 60_000) * 60_000;
 const minuteServerSnapshot = () => 0;
 
-function StatsContent({ data, timeZone }: { data: DetailedStats; timeZone?: string }) {
+function StatsContent({ data, timeZone, simple }: { data: DetailedStats; timeZone?: string; simple: boolean }) {
   const { user, dailyStudy, subjectBreakdown, sessionLog, questStats, goalStats, summary } = data;
-  const [period, setPeriod] = useState<"7" | "30">("30");
+  const [period, setPeriod] = useState<"7" | "30">(simple ? "7" : "30");
   const now = useSyncExternalStore(subscribeMinute, minuteSnapshot, minuteServerSnapshot);
   const [questsOpen, setQuestsOpen] = useState(false);
   const length = period === "7" ? 7 : 30;
@@ -107,6 +108,55 @@ function StatsContent({ data, timeZone }: { data: DetailedStats; timeZone?: stri
   const ChangeIcon = change === null || change === 0 ? Minus : change > 0 ? TrendingUp : TrendingDown;
   const xp = Math.max(0, Math.min(100, Math.round((user.currentXP / Math.max(user.xpToNextLevel, 1)) * 100)));
   const active = questStats.pending + questStats.inProgress;
+
+  if (simple) {
+    return (
+      <>
+        <HubCard
+          span={4}
+          label="Study overview"
+          className={styles.hero}
+          action={
+            <Segmented
+              label="Activity period"
+              value={period}
+              onChange={setPeriod}
+              options={[
+                { value: "7", label: "7d" },
+                { value: "30", label: "30d" },
+              ]}
+            />
+          }
+          title={minutesLabel(total)}
+        >
+          {total > 0 ? (
+            <StudyRhythm days={days} today={data.todayDate} />
+          ) : (
+            <HubEmpty icon={<Clock size={22} />} title="No study yet" action={<HubLink href="/timer">Study</HubLink>} />
+          )}
+        </HubCard>
+
+        <HubGrid>
+          <StatTile icon={<Flame size={18} />} value={user.streakDays} unit="wk" label="Streak" />
+          <StatTile
+            icon={<Clock size={18} />}
+            value={duration(user.totalStudySeconds ?? user.totalStudyMinutes * 60)}
+            label="Total"
+          />
+          <StatTile icon={<Layers size={18} />} value={summary.totalSessions.toLocaleString()} label="Sessions" />
+          <StatTile icon={<CircleCheck size={18} />} value={questStats.completed.toLocaleString()} label="Quests done" />
+
+          {subjectBreakdown.some((subject) => subject.minutes > 0) && (
+            <HubCard span={4} title="Subjects">
+              <SubjectRing subjects={subjectBreakdown} />
+            </HubCard>
+          )}
+
+          <SessionHistory sessions={sessionLog} longestSeconds={summary.longestSessionSeconds} timeZone={timeZone} />
+        </HubGrid>
+      </>
+    );
+  }
 
   return (
     <>
@@ -251,6 +301,7 @@ function StatsContent({ data, timeZone }: { data: DetailedStats; timeZone?: stri
 
 export function StatsSettingsScreen() {
   const { user: currentUser, isLoading: authLoading } = useAuth();
+  const { simple } = useSuperSimple();
   const userId = currentUser?.id;
   const [response, setResponse] = useState<{
     key: string;
@@ -312,7 +363,7 @@ export function StatsSettingsScreen() {
           Your study history is safe.
         </HubState>
       );
-    return <StatsContent key={currentUser.id} data={data} timeZone={currentUser.timezone || undefined} />;
+    return <StatsContent key={currentUser.id} data={data} timeZone={currentUser.timezone || undefined} simple={simple} />;
   };
   return (
     <HubPage

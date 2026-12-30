@@ -1,17 +1,29 @@
 "use client";
 
 import { useSyncExternalStore, type ReactNode } from "react";
-import { SUPER_SIMPLE_ATTRIBUTE, SUPER_SIMPLE_STORAGE_KEY, parseSuperSimple, serializeSuperSimple } from "@/lib/super-simple";
+import {
+  MOBILE_SIMPLE_MEDIA_QUERY,
+  SUPER_SIMPLE_ATTRIBUTE,
+  SUPER_SIMPLE_STORAGE_KEY,
+  parseSuperSimple,
+  serializeSuperSimple,
+} from "@/lib/super-simple";
 
 /*
- * Module-level external store, not a context: Super Simple works anywhere with no provider. The state is read lazily from
- * localStorage on the client; the server snapshot is always false so hydration matches (CSS hooks cover the pre-hydration
- * paint through the boot script's attribute).
+ * Module-level external store, not a context: Super Simple works anywhere with no provider.
+ * On mobile viewports (< 768px), Simple Mode is always enabled and cannot be toggled off.
+ * On desktop viewports (>= 768px), the user's localStorage choice applies.
  */
 
-let current: boolean | null = null;
+let storedCurrent: boolean | null = null;
 const listeners = new Set<() => void>();
 let attached = false;
+let mediaQuery: MediaQueryList | null = null;
+
+function isMobileViewport(): boolean {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
+  return window.matchMedia(MOBILE_SIMPLE_MEDIA_QUERY).matches;
+}
 
 function readStored(): boolean {
   try {
@@ -34,27 +46,37 @@ function emit() {
 function onStorage(event: StorageEvent) {
   if (event.key !== null && event.key !== SUPER_SIMPLE_STORAGE_KEY) return;
   const next = readStored();
-  if (next === current) return;
-  current = next;
-  applyAttribute(next);
+  if (next === storedCurrent) return;
+  storedCurrent = next;
+  applyAttribute(getSuperSimple());
   emit();
+}
+
+function onViewportChange() {
+  applyAttribute(getSuperSimple());
+  emit();
+}
+
+export function isMobileSimpleForced(): boolean {
+  return isMobileViewport();
 }
 
 export function getSuperSimple(): boolean {
   if (typeof window === "undefined") return false;
-  if (current === null) current = readStored();
-  return current;
+  if (isMobileViewport()) return true;
+  if (storedCurrent === null) storedCurrent = readStored();
+  return storedCurrent;
 }
 
 export function setSuperSimple(on: boolean): void {
   if (typeof window === "undefined") return;
-  current = on;
+  storedCurrent = on;
   try {
     window.localStorage.setItem(SUPER_SIMPLE_STORAGE_KEY, serializeSuperSimple(on));
   } catch {
     /* Storage can be blocked; the mode still applies for this page. */
   }
-  applyAttribute(on);
+  applyAttribute(getSuperSimple());
   emit();
 }
 
@@ -63,7 +85,13 @@ function subscribe(listener: () => void): () => void {
   if (!attached) {
     attached = true;
     window.addEventListener("storage", onStorage);
-    // Make sure the attribute matches storage on the first client subscribe.
+    if (typeof window.matchMedia === "function") {
+      mediaQuery = window.matchMedia(MOBILE_SIMPLE_MEDIA_QUERY);
+      if (typeof mediaQuery.addEventListener === "function") {
+        mediaQuery.addEventListener("change", onViewportChange);
+      }
+    }
+    // Make sure the attribute matches mobile/storage on the first client subscribe.
     applyAttribute(getSuperSimple());
   }
   return () => {
@@ -71,15 +99,30 @@ function subscribe(listener: () => void): () => void {
     if (listeners.size === 0 && attached) {
       attached = false;
       window.removeEventListener("storage", onStorage);
+      if (mediaQuery && typeof mediaQuery.removeEventListener === "function") {
+        mediaQuery.removeEventListener("change", onViewportChange);
+      }
+      mediaQuery = null;
     }
   };
 }
 
 const getServerSnapshot = () => false;
 
-export function useSuperSimple(): { simple: boolean; setSimple: (on: boolean) => void; toggle: () => void } {
+export function useSuperSimple(): {
+  simple: boolean;
+  setSimple: (on: boolean) => void;
+  toggle: () => void;
+  isMobileForced: boolean;
+} {
   const simple = useSyncExternalStore(subscribe, getSuperSimple, getServerSnapshot);
-  return { simple, setSimple: setSuperSimple, toggle: () => setSuperSimple(!getSuperSimple()) };
+  const isMobileForced = useSyncExternalStore(subscribe, isMobileSimpleForced, getServerSnapshot);
+  return {
+    simple,
+    setSimple: setSuperSimple,
+    toggle: () => setSuperSimple(!getSuperSimple()),
+    isMobileForced,
+  };
 }
 
 /** Renders nothing in Super Simple. */

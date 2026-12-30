@@ -169,7 +169,7 @@
   }
 }
 /* Leave room for the shell's desktop fullscreen control. */
-@media (min-width: 769px) {
+@media (min-width: 768px) {
   .pageHeader {
     padding-right: 56px;
   }

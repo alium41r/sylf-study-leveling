@@ -23,11 +23,9 @@ import { FocusBackgroundClient } from "@/lib/focus-background-client";
 import { getTimerHeightClasses, getTimerScaleStyle } from "@/lib/focus-timer-customization";
 import type { FocusTimerPlacement } from "@/app/focus/components/FocusTimerLayoutProps";
 import type { FocusTimerState } from "@/lib/focus-party-types";
-import {
-  FocusTimerDockProps,
-  PrimaryTimerAction,
-} from "@/app/focus/components/layouts/FocusTimerDockProps";
+import { FocusTimerDockProps, PrimaryTimerAction } from "@/app/focus/components/layouts/FocusTimerDockProps";
 import { ClassicTimerDock } from "@/app/focus/components/layouts/ClassicTimerLayout";
+import { DraggableTimerFrame, type TimerDragConfig } from "@/app/focus/components/DraggableTimerFrame";
 
 export interface FocusPartyTimerLayoutProps {
   myTimerState: FocusTimerState;
@@ -38,6 +36,8 @@ export interface FocusPartyTimerLayoutProps {
   background?: FocusBackgroundClient | null;
   /** The member's Focus Room layout; unset docks the timer at the bottom centre. */
   placement?: FocusTimerPlacement;
+  /** Freeform drag-and-drop timer position config. */
+  drag?: TimerDragConfig;
 }
 
 // ── FocusPartyTimerPresentationAdapter ────────────────────────────────────────
@@ -120,9 +120,16 @@ export const FocusPartyTimerLayoutRouter = memo(function FocusPartyTimerLayoutRo
       className={`w-full max-w-2xl px-4 flex flex-col items-center self-center z-20 pointer-events-auto transition-all duration-300 ${getTimerHeightClasses(height)} ${dock.dockAlignment} ${sideMargin}`}
       style={getTimerScaleStyle(props.placement?.size)}
     >
-      <FocusPartyTimerPresentationAdapter {...props} layoutKey={normKey}>
-        {(dockProps) => <ClassicTimerDock {...dockProps} />}
-      </FocusPartyTimerPresentationAdapter>
+      <DraggableTimerFrame
+        drag={props.drag}
+        enabled={Boolean(props.drag)}
+        hasScenicBackdrop={Boolean(props.background)}
+        className="w-full max-w-[500px]"
+      >
+        <FocusPartyTimerPresentationAdapter {...props} layoutKey={normKey}>
+          {(dockProps) => <ClassicTimerDock {...dockProps} />}
+        </FocusPartyTimerPresentationAdapter>
+      </DraggableTimerFrame>
     </div>
   );
 });

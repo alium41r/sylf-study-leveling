@@ -1,10 +1,11 @@
-import type { FocusTimerPosition } from "@/lib/focus-background-types";
+import type { FocusBackgroundViewport, FocusTimerPosition } from "@/lib/focus-background-types";
 
 export interface BackgroundItem {
   id: number;
   categoryId: number;
   name: string;
   storagePath: string;
+  viewport?: FocusBackgroundViewport;
   width: number;
   height: number;
   aspectRatio: number;
@@ -33,7 +34,9 @@ export interface ImageTelemetry {
   width: number;
   height: number;
   aspectRatio: number;
+  viewport: FocusBackgroundViewport;
   isRecommended16x9: boolean;
+  isRecommended9x16: boolean;
   isValidResolution: boolean;
   sizeBytes: number;
 }
@@ -43,7 +46,10 @@ export function errorMessage(err: unknown, fallback: string): string {
 }
 
 /** Telemetry extractor for local image files with leak-proof cleanup. */
-export function analyzeImageFile(file: File): Promise<ImageTelemetry> {
+export function analyzeImageFile(
+  file: File,
+  viewport: FocusBackgroundViewport = "desktop"
+): Promise<ImageTelemetry> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new window.Image();
@@ -61,8 +67,21 @@ export function analyzeImageFile(file: File): Promise<ImageTelemetry> {
 
       const aspectRatio = Number((width / height).toFixed(4));
       const isRecommended16x9 = aspectRatio >= 1.65 && aspectRatio <= 1.85;
-      const isValidResolution = width >= 1280 && height >= 720;
-      resolve({ width, height, aspectRatio, isRecommended16x9, isValidResolution, sizeBytes: file.size });
+      const isRecommended9x16 = aspectRatio >= 0.45 && aspectRatio <= 0.65;
+      const isValidResolution =
+        viewport === "mobile"
+          ? width >= 720 && height >= 1280
+          : width >= 1280 && height >= 720;
+      resolve({
+        width,
+        height,
+        aspectRatio,
+        viewport,
+        isRecommended16x9,
+        isRecommended9x16,
+        isValidResolution,
+        sizeBytes: file.size,
+      });
     };
 
     img.onerror = () => {

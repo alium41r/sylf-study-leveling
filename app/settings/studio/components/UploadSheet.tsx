@@ -1,9 +1,9 @@
 "use client";
 // New scene: pick an image, tap its focal point, choose where the timer sits. Same FormData fields as before.
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
-import { AlertTriangle, RefreshCw, Upload, X } from "lucide-react";
-import { Button, TextField } from "@/app/components/aloft/ui";
-import type { FocusTimerPosition } from "@/lib/focus-background-types";
+import { AlertTriangle, Monitor, RefreshCw, Smartphone, Upload, X } from "lucide-react";
+import { Button, Segmented, TextField } from "@/app/components/aloft/ui";
+import type { FocusBackgroundViewport, FocusTimerPosition } from "@/lib/focus-background-types";
 import { HubSheet } from "../../components/hub";
 import { FocalCanvas } from "./FocalCanvas";
 import { PlacementPicker } from "./PlacementPicker";
@@ -46,6 +46,7 @@ function UploadForm({
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [telemetry, setTelemetry] = useState<ImageTelemetry | null>(null);
   const [name, setName] = useState("");
+  const [viewport, setViewport] = useState<FocusBackgroundViewport>("desktop");
   const [categoryId, setCategoryId] = useState(defaultCategoryId);
   const [focalX, setFocalX] = useState(0.5);
   const [focalY, setFocalY] = useState(0.5);
@@ -75,9 +76,21 @@ function UploadForm({
       setName(raw.charAt(0).toUpperCase() + raw.slice(1));
     }
     try {
-      setTelemetry(await analyzeImageFile(picked));
+      setTelemetry(await analyzeImageFile(picked, viewport));
     } catch (err) {
       setError(errorMessage(err, "Failed to analyze image dimensions."));
+    }
+  };
+
+  const handleViewportChange = async (next: FocusBackgroundViewport) => {
+    setViewport(next);
+    setError(null);
+    if (file) {
+      try {
+        setTelemetry(await analyzeImageFile(file, next));
+      } catch (err) {
+        setError(errorMessage(err, "Failed to analyze image dimensions."));
+      }
     }
   };
 
@@ -93,7 +106,11 @@ function UploadForm({
     if (!name.trim()) return setError("Please provide a display name.");
     if (!categoryId) return setError("Please select a category.");
     if (telemetry && !telemetry.isValidResolution) {
-      return setError(`Resolution too low (${telemetry.width}×${telemetry.height}). Minimum desktop resolution is 1280×720.`);
+      return setError(
+        viewport === "mobile"
+          ? `Resolution too low (${telemetry.width}×${telemetry.height}). Minimum mobile resolution is 720×1280.`
+          : `Resolution too low (${telemetry.width}×${telemetry.height}). Minimum desktop resolution is 1280×720.`
+      );
     }
     try {
       setBusy(true);
@@ -101,6 +118,7 @@ function UploadForm({
       const formData = new FormData();
       formData.append("file", file);
       formData.append("name", name.trim());
+      formData.append("viewport", viewport);
       formData.append("categoryId", String(categoryId));
       formData.append("focalX", String(focalX));
       formData.append("focalY", String(focalY));
@@ -120,11 +138,22 @@ function UploadForm({
   return (
     <form onSubmit={submit} className={styles.form}>
       {error && <Notice>{error}</Notice>}
+      <Segmented<FocusBackgroundViewport>
+        label="Viewport"
+        value={viewport}
+        options={[
+          { value: "desktop", label: "Desktop", icon: <Monitor size={14} aria-hidden="true" /> },
+          { value: "mobile", label: "Mobile", icon: <Smartphone size={14} aria-hidden="true" /> },
+        ]}
+        onChange={(next) => {
+          void handleViewportChange(next);
+        }}
+      />
       {!previewUrl ? (
         <label className={styles.drop}>
           <Upload size={28} aria-hidden="true" />
           <strong>Choose image</strong>
-          <small>16:9 · 1280×720+ · 15 MB</small>
+          <small>{viewport === "mobile" ? "9:16 · 720×1280+ · 15 MB" : "16:9 · 1280×720+ · 15 MB"}</small>
           <input type="file" accept="image/png,image/jpeg,image/webp" onChange={onFile} aria-label="Choose an image" />
         </label>
       ) : (

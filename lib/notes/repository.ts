@@ -2356,6 +2356,40 @@ export class IndexedDbNotesRepository {
   }
 }
 
+/** Check whether an IndexedDB database already exists without creating an empty one. */
+export async function hasIndexedDbDatabase(name: string): Promise<boolean> {
+  try {
+    return await Dexie.exists(name);
+  } catch {
+    return false;
+  }
+}
+
+/** Delete an IndexedDB database by name (used only after verified local->Drive adoption). */
+export async function deleteIndexedDbDatabase(name: string): Promise<void> {
+  await Dexie.delete(name);
+}
+
+/** Best-effort check for whether an encrypted Drive vault DB already exists for this owner on this origin. */
+export async function hasEncryptedVaultDatabase(
+  ownerId: string
+): Promise<boolean> {
+  try {
+    const idb =
+      typeof indexedDB !== "undefined"
+        ? (indexedDB as IDBFactory & {
+            databases?: () => Promise<{ name?: string }[]>;
+          })
+        : undefined;
+    if (!idb?.databases) return false;
+    const prefix = `sylf-notes-vault-v1:${ownerId}:`;
+    const list = await idb.databases();
+    return list.some((db) => typeof db.name === "string" && db.name.startsWith(prefix));
+  } catch {
+    return false;
+  }
+}
+
 /** Structural contract for future SQLite/files adapters; consumers do not receive Dexie tables. */
 export type NotesRepository = Pick<
   IndexedDbNotesRepository,

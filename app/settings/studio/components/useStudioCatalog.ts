@@ -41,9 +41,12 @@ export function useStudioCatalog() {
   }, []);
 
   useEffect(() => {
-    if (!authLoading && user) {
+    if (authLoading) return;
+    if (user?.isAdmin) {
       // Deferred so the loading state the fetch sets is not set inside the effect body.
       queueMicrotask(fetchCatalog);
+    } else {
+      queueMicrotask(() => setLoading(false));
     }
   }, [authLoading, user, fetchCatalog]);
 

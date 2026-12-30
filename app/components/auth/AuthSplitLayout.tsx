@@ -2,14 +2,13 @@
 
 import { useState, type ReactNode, type FocusEvent } from "react";
 import AuthHeader from "./AuthHeader";
-import CelestialDecor from "../landing/journey/CelestialDecor";
 import StudyIslandScene, {
   type IslandAttention,
   type IslandGreeting,
 } from "./StudyIslandScene";
 import styles from "./AuthLayout.module.css";
 
-/** Shared, naturally scrolling composition for both authentication routes. */
+/** Shared, naturally scrolling composition for all authentication routes. */
 export function AuthSplitLayout({
   children,
   greeting,
@@ -30,9 +29,6 @@ export function AuthSplitLayout({
   };
   return (
     <div className={styles.page}>
-      <div className={styles.edgeDecor} aria-hidden="true">
-        <CelestialDecor variant="auth" />
-      </div>
       <a className={styles.skipLink} href="#auth-form">
         Skip to sign in or sign up
       </a>
@@ -51,7 +47,7 @@ export function AuthSplitLayout({
         >
           <div className={styles.floatingFormContainer}>{children}</div>
           <p className={styles.formFootnote}>
-            A calmer place to study. A little more you.
+            Quiet focus, steady progress.
           </p>
         </section>
         <StudyIslandScene attention={attention} greeting={greeting} />

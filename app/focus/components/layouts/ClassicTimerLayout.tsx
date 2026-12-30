@@ -25,6 +25,8 @@ import {
 } from "../FocusClockContext";
 import { getTimerHeightClasses, getTimerScaleStyle } from "@/lib/focus-timer-customization";
 import { FocusTimerDockProps } from "./FocusTimerDockProps";
+import { DraggableTimerFrame } from "../DraggableTimerFrame";
+import { useFocusRoomShell } from "../FocusSessionBar";
 import { useSuperSimple } from "@/app/components/super-simple";
 import "./classic-simple.css";
 
@@ -34,6 +36,10 @@ interface ClassicClockExtras {
   initialTotalSeconds?: number;
   isBreak?: boolean;
   formatTime?: (seconds: number) => string;
+  /** Hides the subject/phase label inside the dock when FocusSessionBar already displays it (or when generic). */
+  hideContextLabel?: boolean;
+  /** In Study Room mode, show a real subject label only on compact viewports where roomBar hides .subject. */
+  contextLabelMobileOnly?: boolean;
 }
 
 const ClassicClockDigits = memo(function ClassicClockDigits({
@@ -62,9 +68,9 @@ const ClassicClockDigits = memo(function ClassicClockDigits({
       data-simple-digits
       className={`${
         density === "compact"
-          ? "text-5xl xs:text-6xl sm:text-7xl"
-          : "text-5xl xs:text-6xl sm:text-7xl md:text-8xl"
-      } font-medium font-sans tracking-tight tabular-nums leading-none my-1 select-none max-w-full ${
+          ? "text-4xl xs:text-5xl sm:text-6xl"
+          : "text-4xl xs:text-5xl sm:text-6xl md:text-[4.75rem]"
+      } font-medium font-sans tracking-tight tabular-nums leading-none whitespace-nowrap my-1 select-none max-w-full ${
         hasScenicBackdrop ? "text-white drop-shadow-[0_2px_16px_rgba(0,0,0,0.9)]" : "text-[var(--text-primary)]"
       } text-center`}
       style={{
@@ -83,6 +89,7 @@ const ClassicTelemetryRow = memo(function ClassicTelemetryRow({
   isPaused,
   pauseReason,
   isBreak,
+  isCountdown = false,
   initialTotalSeconds,
   elapsedFormatted,
   breakFormatted,
@@ -94,6 +101,7 @@ const ClassicTelemetryRow = memo(function ClassicTelemetryRow({
   isPaused: boolean;
   pauseReason?: string;
   isBreak: boolean;
+  isCountdown?: boolean;
   initialTotalSeconds?: number;
   elapsedFormatted?: string | null;
   breakFormatted?: string | null;
@@ -102,7 +110,14 @@ const ClassicTelemetryRow = memo(function ClassicTelemetryRow({
   formatTime?: (seconds: number) => string;
 }) {
   const live = useFocusClockLive();
-  const liveElapsed = live && formatTime ? formatTime(live.elapsedSeconds) : elapsedFormatted;
+  // In count-up (non-countdown) mode, the main digits already display elapsed time,
+  // so avoid repeating "Elapsed 00:00:17" directly beneath "00:00:17".
+  const showElapsed = Boolean(isCountdown && (live && formatTime ? formatTime(live.elapsedSeconds) : elapsedFormatted));
+  const liveElapsed = showElapsed
+    ? live && formatTime
+      ? formatTime(live.elapsedSeconds)
+      : elapsedFormatted
+    : null;
   const liveBreak =
     live && formatTime
       ? live.breakSeconds > 0 && isBreak
@@ -116,26 +131,32 @@ const ClassicTelemetryRow = memo(function ClassicTelemetryRow({
 
   if (!liveElapsed && !isPaused && !liveDaily && !liveBreak) return null;
 
+  const hasLeft = Boolean(isPaused || liveElapsed);
+
   return (
     <div
-      className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 w-full min-w-0 text-[11px] font-mono ${
+      className={`flex flex-wrap items-center ${
+        hasLeft ? "justify-between" : "justify-center"
+      } gap-x-3 gap-y-0.5 w-full min-w-0 text-[11px] font-mono ${
         hasScenicBackdrop ? "text-white/70" : "text-[var(--text-secondary)]"
       } mt-1 px-1`}
     >
-      <div>
-        {isPaused ? (
-          <span className="text-amber-400 font-bold font-sans tracking-widest uppercase text-xs animate-pulse">
-            {pauseReason === "break-over" ? "Break Over • Press Resume" : "Session Paused"}
-          </span>
-        ) : liveElapsed ? (
-          <span data-simple-hide className={hasScenicBackdrop ? "text-white/60" : "text-[var(--text-muted)]"}>
-            Elapsed{" "}
-            <strong className={`${hasScenicBackdrop ? "text-white/95" : "text-[var(--text-primary)]"} font-medium tabular-nums`}>
-              {liveElapsed}
-            </strong>
-          </span>
-        ) : null}
-      </div>
+      {hasLeft && (
+        <div>
+          {isPaused ? (
+            <span className="text-amber-400 font-bold font-sans tracking-widest uppercase text-xs animate-pulse">
+              {pauseReason === "break-over" ? "Break Over • Press Resume" : "Session Paused"}
+            </span>
+          ) : liveElapsed ? (
+            <span data-simple-hide className={hasScenicBackdrop ? "text-white/60" : "text-[var(--text-muted)]"}>
+              Elapsed{" "}
+              <strong className={`${hasScenicBackdrop ? "text-white/95" : "text-[var(--text-primary)]"} font-medium tabular-nums`}>
+                {liveElapsed}
+              </strong>
+            </span>
+          ) : null}
+        </div>
+      )}
 
       <div className="flex items-center gap-2">
         {liveDaily && (
@@ -248,6 +269,8 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
   initialTotalSeconds,
   isBreak = false,
   formatTime,
+  hideContextLabel = false,
+  contextLabelMobileOnly = false,
 }: FocusTimerDockProps & ClassicClockExtras) {
   const fallbackClock: FocusClockSnapshot = clockFallback ?? {
     elapsedSeconds: 0,
@@ -257,6 +280,9 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
   };
   const liveFormatTime = clockFallback ? formatTime : undefined;
   const { simple } = useSuperSimple();
+  const hasSessionDots = Boolean(sessionDots && sessionDots.total > 1);
+  const showContextLabel = !hideContextLabel;
+  const showHeaderRow = showContextLabel || hasSessionDots;
 
   return (
     <div
@@ -264,8 +290,8 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
       data-simple-dock
       className={`relative flex flex-col items-center text-center ${
         density === "compact"
-          ? "px-4 py-3 sm:px-5 sm:py-3.5 max-w-[360px] sm:max-w-[400px]"
-          : "px-5 py-3.5 sm:px-7 sm:py-5 max-w-[390px] xs:max-w-[430px] sm:max-w-[480px] md:max-w-[500px]"
+          ? "px-4 py-3 sm:px-5 sm:py-3.5 max-w-[360px] sm:max-w-[420px]"
+          : "px-5 py-3.5 sm:px-7 sm:py-5 max-w-[390px] xs:max-w-[440px] sm:max-w-[500px] md:max-w-[540px]"
       } rounded-2xl sm:rounded-3xl ${
         hasScenicBackdrop
           ? "bg-black/30 backdrop-blur-[6px] backdrop-saturate-[160%] border border-white/[0.12] text-white"
@@ -290,75 +316,83 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
         aria-hidden="true"
       />
 
-      {/* Subject / Context & Session Dots */}
-      <div className="flex items-center justify-between w-full px-1 mb-0.5">
-        <div className="flex items-center gap-1.5 truncate">
-          {context === "party" ? (
-            <span
-              data-testid="my-timer-badge"
-              className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-[0.16em] uppercase backdrop-blur-md border border-white/10 bg-black/30 shadow-sm"
-              style={{
-                fontFamily: "var(--aloft-font-interface)",
-                color: phaseColor,
-              }}
-            >
-              {phaseLabel}
-            </span>
-          ) : (title || subtitle) ? (
-            <div className="flex items-center gap-1.5 text-center truncate">
-              <span
-                className="w-1.5 h-1.5 rounded-full shrink-0"
-                style={{ backgroundColor: phaseColor, boxShadow: `0 0 6px ${phaseColor}` }}
-              />
-              <span
-                className={`text-xs font-medium ${
-                  hasScenicBackdrop ? "text-white/90" : "text-[var(--text-primary)]"
-                } truncate max-w-[min(240px,60vw)] tracking-wide`}
-              >
-                {title || subtitle}
-              </span>
+      {/* Subject / Context & Session Dots (omitted when FocusSessionBar already renders it) */}
+      {showHeaderRow && (
+        <div
+          className={`flex items-center ${
+            showContextLabel ? "justify-between" : "justify-end"
+          } w-full px-1 mb-0.5 ${!hasSessionDots && contextLabelMobileOnly ? "lg:hidden" : ""}`}
+        >
+          {showContextLabel && (
+            <div className={`flex items-center gap-1.5 truncate ${contextLabelMobileOnly ? "lg:hidden" : ""}`}>
+              {context === "party" ? (
+                <span
+                  data-testid="my-timer-badge"
+                  className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-[0.16em] uppercase backdrop-blur-md border border-white/10 bg-black/30 shadow-sm"
+                  style={{
+                    fontFamily: "var(--aloft-font-interface)",
+                    color: phaseColor,
+                  }}
+                >
+                  {phaseLabel}
+                </span>
+              ) : (title || subtitle) ? (
+                <div className="flex items-center gap-1.5 text-center truncate">
+                  <span
+                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                    style={{ backgroundColor: phaseColor, boxShadow: `0 0 6px ${phaseColor}` }}
+                  />
+                  <span
+                    className={`text-xs font-medium ${
+                      hasScenicBackdrop ? "text-white/90" : "text-[var(--text-primary)]"
+                    } truncate max-w-[min(240px,60vw)] tracking-wide`}
+                  >
+                    {title || subtitle}
+                  </span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5 text-center">
+                  <span
+                    className="w-1.5 h-1.5 rounded-full shrink-0"
+                    style={{ backgroundColor: phaseColor, boxShadow: `0 0 6px ${phaseColor}` }}
+                  />
+                  <span
+                    className={`text-xs font-medium ${
+                      hasScenicBackdrop ? "text-white/70" : "text-[var(--text-secondary)]"
+                    } tracking-wide uppercase font-sans`}
+                  >
+                    {phaseLabel}
+                  </span>
+                </div>
+              )}
             </div>
-          ) : (
-            <div className="flex items-center gap-1.5 text-center">
-              <span
-                className="w-1.5 h-1.5 rounded-full shrink-0"
-                style={{ backgroundColor: phaseColor, boxShadow: `0 0 6px ${phaseColor}` }}
-              />
-              <span
-                className={`text-xs font-medium ${
-                  hasScenicBackdrop ? "text-white/70" : "text-[var(--text-secondary)]"
-                } tracking-wide uppercase font-sans`}
-              >
-                {phaseLabel}
-              </span>
+          )}
+
+          {/* Session Dots on Top Right if Pomodoro */}
+          {hasSessionDots && sessionDots && (
+            <div
+              className="flex items-center gap-1 ml-2 shrink-0"
+              title={`Session ${sessionDots.current} of ${sessionDots.total}`}
+            >
+              {Array.from({ length: sessionDots.total }).map((_, i) => (
+                <span
+                  key={i}
+                  className="w-1.5 h-1.5 rounded-full transition-all"
+                  style={{
+                    backgroundColor:
+                      i + 1 <= sessionDots.current
+                        ? phaseColor
+                        : hasScenicBackdrop
+                        ? "rgba(255, 255, 255, 0.25)"
+                        : "var(--border-subtle)",
+                    boxShadow: i + 1 === sessionDots.current ? `0 0 6px ${phaseColor}` : "none",
+                  }}
+                />
+              ))}
             </div>
           )}
         </div>
-
-        {/* Session Dots on Top Right if Pomodoro */}
-        {sessionDots && sessionDots.total > 1 && (
-          <div
-            className="flex items-center gap-1 ml-2 shrink-0"
-            title={`Session ${sessionDots.current} of ${sessionDots.total}`}
-          >
-            {Array.from({ length: sessionDots.total }).map((_, i) => (
-              <span
-                key={i}
-                className="w-1.5 h-1.5 rounded-full transition-all"
-                style={{
-                  backgroundColor:
-                    i + 1 <= sessionDots.current
-                      ? phaseColor
-                      : hasScenicBackdrop
-                      ? "rgba(255, 255, 255, 0.25)"
-                      : "var(--border-subtle)",
-                  boxShadow: i + 1 === sessionDots.current ? `0 0 6px ${phaseColor}` : "none",
-                }}
-              />
-            ))}
-          </div>
-        )}
-      </div>
+      )}
 
       {/* Large Cinematic Digits (1 Hz isolated leaf) */}
       <ClassicClockDigits
@@ -376,6 +410,7 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
         isPaused={isPaused}
         pauseReason={pauseReason}
         isBreak={isBreak}
+        isCountdown={isCountdown}
         initialTotalSeconds={initialTotalSeconds}
         elapsedFormatted={elapsedFormatted}
         breakFormatted={breakFormatted}
@@ -409,7 +444,7 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
         <div
           className={`mt-2.5 pt-2.5 border-t ${
             hasScenicBackdrop ? "border-white/10" : "border-[var(--border-subtle)]"
-          } w-full flex flex-wrap items-center justify-center gap-2.5`}
+          } w-full flex flex-wrap items-center justify-center gap-2`}
         >
           {primaryAction && (
             <button
@@ -420,7 +455,7 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
               }
               onClick={primaryAction.onClick}
               disabled={primaryAction.disabled || primaryAction.isLoading}
-              className={`flex items-center justify-center gap-2 px-5 py-2 max-sm:min-h-11 max-sm:min-w-[7.5rem] rounded-full border text-xs font-bold uppercase tracking-wider font-sans transition-colors shadow-md cursor-pointer disabled:opacity-50 ${
+              className={`flex items-center justify-center gap-1.5 px-4 sm:px-5 py-2 max-sm:min-h-10 rounded-full border text-xs font-bold uppercase tracking-wider font-sans transition-colors shadow-md cursor-pointer disabled:opacity-50 ${
                 isPaused
                   ? "bg-amber-500/25 hover:bg-amber-500/35 border-amber-400/40 text-amber-300"
                   : hasScenicBackdrop
@@ -458,7 +493,7 @@ export const ClassicTimerDock = memo(function ClassicTimerDock({
               data-testid={sec.testId}
               onClick={sec.onClick}
               disabled={sec.disabled || sec.isLoading}
-              className={`flex items-center justify-center gap-1.5 px-4 py-2 max-sm:min-h-11 rounded-full text-xs font-bold uppercase tracking-wider font-sans transition-colors cursor-pointer disabled:opacity-50 ${
+              className={`flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 max-sm:min-h-10 rounded-full text-xs font-bold uppercase tracking-wider font-sans transition-colors cursor-pointer disabled:opacity-50 ${
                 sec.variant === "end"
                   ? hasScenicBackdrop
                     ? "bg-black/35 hover:bg-red-500/20 border border-white/10 hover:border-red-500/30 text-white/70 hover:text-red-300"
@@ -524,8 +559,18 @@ export const ClassicTimerLayout = memo(function ClassicTimerLayout({
   background,
   formatTime,
   placement,
+  drag,
   isPreview = false,
 }: FocusTimerLayoutProps) {
+  const roomShell = useFocusRoomShell();
+  const isRoom = roomShell.isRoom;
+  const dockTitle = questData ? questData.title : subjectName;
+  const isGenericTitle = !dockTitle || dockTitle === "Focus Session";
+  // Solo Focus already displays subject/quest & phase in FocusSessionBar; Study Room hides generic "Focus Session"
+  // and only displays a real subject/quest inside the dock below desktop (where roomBar hides .subject).
+  const hideContextLabel = !isRoom || isGenericTitle;
+  const contextLabelMobileOnly = isRoom && !isGenericTitle;
+
   // 1. Resolve Effective Docking Position (explicit admin setting wins over focalX heuristic)
   const effectivePosition =
     placement?.align ??
@@ -601,40 +646,49 @@ export const ClassicTimerLayout = memo(function ClassicTimerLayout({
         className={`w-full flex flex-col ${getTimerHeightClasses(timerHeight)} ${dockClasses.dockAlignment} ${dockClasses.margin}`}
         style={getTimerScaleStyle(placement?.size)}
       >
-        <ClassicTimerDock
-          formattedDisplayTime={formattedDisplayTime}
-          phaseColor={phaseColor}
-          phaseLabel={phaseLabel}
-          isPaused={isPaused}
-          pauseReason={pauseReason}
-          isFocusing={phase === "focus"}
-          isNotStarted={false}
-          title={questData ? questData.title : subjectName}
-          elapsedFormatted={safeFormatTime(elapsedSeconds)}
-          dailyTotalFormatted={safeFormatTime(initialTotalSeconds + todayElapsedSeconds)}
-          breakFormatted={breakSeconds > 0 && isBreak ? safeFormatTime(breakSeconds) : null}
-          progressPercent={progressPercent}
-          isCountdown={isCountdown}
-          sessionDots={showSessionDots ? { current: currentSession, total: totalSessions } : null}
-          stretchNudge={
-            flowNudge && onTakeFlowBreak
-              ? {
-                  message: `Stretch break (${safeFormatTime(elapsedSeconds)})?`,
-                  onAction: onTakeFlowBreak,
-                }
-              : null
-          }
-          primaryAction={primaryAction}
-          secondaryActions={secondaryActions}
-          density={placement?.density ?? "default"}
-          context="solo"
-          testId="solo-timer-dock-classic"
+        <DraggableTimerFrame
+          drag={drag}
+          enabled={!isPreview}
           hasScenicBackdrop={Boolean(background)}
-          clockFallback={fallbackClock}
-          initialTotalSeconds={initialTotalSeconds}
-          isBreak={isBreak}
-          formatTime={safeFormatTime}
-        />
+          className="w-full max-w-[500px]"
+        >
+          <ClassicTimerDock
+            formattedDisplayTime={formattedDisplayTime}
+            phaseColor={phaseColor}
+            phaseLabel={phaseLabel}
+            isPaused={isPaused}
+            pauseReason={pauseReason}
+            isFocusing={phase === "focus"}
+            isNotStarted={false}
+            title={dockTitle}
+            hideContextLabel={hideContextLabel}
+            contextLabelMobileOnly={contextLabelMobileOnly}
+            elapsedFormatted={safeFormatTime(elapsedSeconds)}
+            dailyTotalFormatted={safeFormatTime(initialTotalSeconds + todayElapsedSeconds)}
+            breakFormatted={breakSeconds > 0 && isBreak ? safeFormatTime(breakSeconds) : null}
+            progressPercent={progressPercent}
+            isCountdown={isCountdown}
+            sessionDots={showSessionDots ? { current: currentSession, total: totalSessions } : null}
+            stretchNudge={
+              flowNudge && onTakeFlowBreak
+                ? {
+                    message: `Stretch break (${safeFormatTime(elapsedSeconds)})?`,
+                    onAction: onTakeFlowBreak,
+                  }
+                : null
+            }
+            primaryAction={primaryAction}
+            secondaryActions={secondaryActions}
+            density={placement?.density ?? "default"}
+            context="solo"
+            testId="solo-timer-dock-classic"
+            hasScenicBackdrop={Boolean(background)}
+            clockFallback={fallbackClock}
+            initialTotalSeconds={initialTotalSeconds}
+            isBreak={isBreak}
+            formatTime={safeFormatTime}
+          />
+        </DraggableTimerFrame>
       </div>
     </div>
   );

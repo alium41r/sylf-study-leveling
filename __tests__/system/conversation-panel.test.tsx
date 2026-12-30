@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ConversationPanel from "@/app/system/components/ConversationPanel";
 import { fetchCachedJSON } from "@/lib/client-data-cache";
-import type { QuotaInfo } from "@/app/components/AiPlannerModal";
+import type { QuotaInfo } from "@/app/components/system/quota-types";
 
 vi.mock("@/lib/client-data-cache", () => ({ fetchCachedJSON: vi.fn(), invalidateClientCache: vi.fn() }));
 const props = () => ({

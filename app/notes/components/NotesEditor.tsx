@@ -126,7 +126,8 @@ export default function NotesEditor({
       failed: false,
     }),
     titleWrite = useRef<Promise<void> | undefined>(undefined),
-    titleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+    titleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
+    isEmbedded = !!embedded;
   const flushTitle = useCallback(() => {
     clearTimeout(titleTimer.current);
     if (titleWrite.current) return titleWrite.current;
@@ -159,7 +160,12 @@ export default function NotesEditor({
     });
     return titleWrite.current;
   }, [library, note.id, onState, onError]);
+  const flushTitleRef = useRef(flushTitle);
   useEffect(() => {
+    flushTitleRef.current = flushTitle;
+  }, [flushTitle]);
+  useEffect(() => {
+    if (isEmbedded) return;
     const warn = (event: BeforeUnloadEvent) => {
       if (titleDraft.current.dirty) {
         event.preventDefault();
@@ -171,12 +177,12 @@ export default function NotesEditor({
       clearTimeout(titleTimer.current);
       window.removeEventListener("beforeunload", warn);
     };
-  }, []);
+  }, [isEmbedded]);
   useEffect(() => {
-    if (titleDraft.current.dirty) return;
+    if (isEmbedded || titleDraft.current.dirty) return;
     titleDraft.current.value = note.view.descriptor.title;
     queueMicrotask(() => setTitle(note.view.descriptor.title));
-  }, [note.view.descriptor.title]);
+  }, [isEmbedded, note.view.descriptor.title]);
   const sharedStream = embedded?.stream;
   useEffect(() => {
     let cancelled = false,
@@ -245,7 +251,7 @@ export default function NotesEditor({
       const leave = () => {
         if (leaving) return leaving;
         leaving = (async () => {
-          await flushTitle();
+          if (!isEmbedded) await flushTitleRef.current();
           if (sharedStream) {
             await sharedStream.flush();
             return;
@@ -282,7 +288,7 @@ export default function NotesEditor({
         unregisterLeave();
         if (sharedStream) {
           closeEditor();
-          void flushTitle().catch(() => {});
+          if (!isEmbedded) void flushTitleRef.current().catch(() => {});
           return;
         }
         void leave()
@@ -350,7 +356,7 @@ export default function NotesEditor({
     };
     // A document/page identity owns the binding. Metadata updates are accepted by the existing stream.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [library, note.id, pageId, fragment, flushTitle, sharedStream]);
+  }, [library, note.id, pageId, fragment, sharedStream]);
   const act = (fn: () => void) => {
     try {
       fn();
@@ -417,9 +423,7 @@ export default function NotesEditor({
           >
             {titleState === "failed"
               ? "Title not saved — retry by leaving the field"
-              : titleState === "saving"
-                ? "Saving title…"
-                : states[status]}
+              : states[status]}
           </span>
         )}
       </div>
@@ -454,6 +458,7 @@ export default function NotesEditor({
         </select>
         <span className={s.toolbarDivider} />
         <button
+          type="button"
           disabled={!editable}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() =>
@@ -466,6 +471,7 @@ export default function NotesEditor({
           <Bold size={17} />
         </button>
         <button
+          type="button"
           disabled={!editable}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() =>
@@ -473,10 +479,12 @@ export default function NotesEditor({
           }
           aria-label="Italic"
           aria-pressed={format.italic}
+          title="Italic (Ctrl/⌘ I)"
         >
           <Italic size={17} />
         </button>
         <button
+          type="button"
           disabled={!editable}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() =>
@@ -484,86 +492,104 @@ export default function NotesEditor({
           }
           aria-label="Underline"
           aria-pressed={format.underline}
+          title="Underline (Ctrl/⌘ U)"
         >
           <Underline size={17} />
         </button>
         <span className={s.toolbarDivider} />
         <button
+          type="button"
           disabled={!editable}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() =>
-            act(() =>
-              binding!.editor.updateBlock(
-                binding!.editor.getTextCursorPosition().block,
-                { type: "bulletListItem" }
-              )
-            )
+            act(() => {
+              const block = binding!.editor.getTextCursorPosition().block;
+              binding!.editor.updateBlock(block, {
+                type: block.type === "bulletListItem" ? "paragraph" : "bulletListItem",
+              });
+            })
           }
           aria-label="Bullet list"
           aria-pressed={format.block === "bulletListItem"}
+          title="Bullet list"
         >
           <List size={18} />
         </button>
         <button
+          type="button"
           disabled={!editable}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() =>
-            act(() =>
-              binding!.editor.updateBlock(
-                binding!.editor.getTextCursorPosition().block,
-                { type: "numberedListItem" }
-              )
-            )
+            act(() => {
+              const block = binding!.editor.getTextCursorPosition().block;
+              binding!.editor.updateBlock(block, {
+                type: block.type === "numberedListItem" ? "paragraph" : "numberedListItem",
+              });
+            })
           }
           aria-label="Numbered list"
           aria-pressed={format.block === "numberedListItem"}
+          title="Numbered list"
         >
           <ListOrdered size={18} />
         </button>
         <button
+          type="button"
           disabled={!editable}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() =>
-            act(() =>
-              binding!.editor.updateBlock(
-                binding!.editor.getTextCursorPosition().block,
-                { type: "checkListItem" }
-              )
-            )
+            act(() => {
+              const block = binding!.editor.getTextCursorPosition().block;
+              binding!.editor.updateBlock(block, {
+                type: block.type === "checkListItem" ? "paragraph" : "checkListItem",
+              });
+            })
           }
           aria-label="Checklist"
           aria-pressed={format.block === "checkListItem"}
+          title="Checklist"
         >
           <ListChecks size={18} />
         </button>
         <button
+          type="button"
           disabled={!editable}
-          onClick={() => link.current?.showModal()}
+          onClick={() => {
+            if (linkURL.current) linkURL.current.value = "";
+            if (link.current && !link.current.open) link.current.showModal();
+          }}
           aria-label="Insert link"
+          title="Insert link"
         >
           <Link2 size={17} />
         </button>
         <button
+          type="button"
           disabled={!editable}
           onClick={() => file.current?.click()}
           aria-label="Insert image"
+          title="Insert image"
         >
           <ImagePlus size={18} />
         </button>
         <span className={s.toolbarSpacer} />
         <button
+          type="button"
           disabled={!editable}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => act(() => binding!.editor.undo())}
           aria-label="Undo"
+          title="Undo (Ctrl/⌘ Z)"
         >
           <Undo2 size={18} />
         </button>
         <button
+          type="button"
           disabled={!editable}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => act(() => binding!.editor.redo())}
           aria-label="Redo"
+          title="Redo (Ctrl/⌘ Shift Z)"
         >
           <Redo2 size={18} />
         </button>
@@ -699,16 +725,29 @@ export default function NotesEditor({
               );
           }}
         />
-        <dialog ref={link} className={s.dialog} aria-label="Insert link">
+        <dialog
+          ref={link}
+          className={s.dialog}
+          aria-label="Insert link"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              const r = e.currentTarget.getBoundingClientRect();
+              if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+                link.current?.close();
+            }
+          }}
+        >
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              const url = linkURL.current?.value || "";
+              const url = (linkURL.current?.value || "").trim();
               if (!/^https?:\/\//i.test(url)) {
                 onError("Use a complete HTTPS or HTTP link.");
                 return;
               }
-              act(() => binding!.editor.createLink(url));
+              const selectedText = binding!.editor.getSelectedText();
+              act(() => binding!.editor.createLink(url, selectedText || url));
+              if (linkURL.current) linkURL.current.value = "";
               link.current?.close();
             }}
           >

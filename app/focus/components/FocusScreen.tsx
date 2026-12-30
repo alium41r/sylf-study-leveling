@@ -21,6 +21,7 @@ import { reconcileSessionSnapshot, type SessionActionV2 } from "@/lib/planner/v2
 import { apiFetch, fetchWithTimeout } from "@/lib/api-transport";
 import { TimezoneService } from "@/lib/timezone-service";
 import { getTimerSync, TIMER_SYNC_EVENT, type TimerJournal } from "@/lib/timer-sync";
+import { LOCAL_TIMER_CHANGED_EVENT, TIMER_FORCE_ENDED_EVENT } from "@/lib/active-study-session";
 import { FocusBackgroundRenderer } from "./FocusBackgroundRenderer";
 import FocusBackgroundPicker from "./FocusBackgroundPicker";
 import { FocusTimerLayoutRouter } from "./FocusTimerLayoutRouter";
@@ -32,7 +33,12 @@ import {
 import {
   DEFAULT_FOCUS_TIMER_CUSTOMIZATION,
   resolveTimerPlacement,
+  withFreePosition,
+  type TimerDragPoint,
+  type TimerDragSlot,
+  type TimerDragSurface,
 } from "@/lib/focus-timer-customization";
+import { detectBackdropViewport } from "@/lib/focus-background-types";
 import {
   FocusClockProvider,
   createFocusClockStore,
@@ -108,7 +114,7 @@ function FocusContent({
 }: FocusScreenProps & { onReset?: () => void; focusBg: SharedFocusBackgroundState }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user } = useAuth();
+  const { user, mutateUser } = useAuth();
   const roomShell = useFocusRoomShell();
   const isRoomVariant = variant === "room" || roomShell.isRoom;
   const suppressBackground = Boolean(roomShell.suppressBackground);
@@ -128,15 +134,37 @@ function FocusContent({
   useEffect(() => applyFocusLowPowerAttribute(lowPower), [lowPower]);
 
   // The person's Focus timer layout from System Hub → Backdrops.
-  const soloSettings = (focusBg.timerCustomization ?? DEFAULT_FOCUS_TIMER_CUSTOMIZATION).solo;
+  const customization = focusBg.timerCustomization ?? DEFAULT_FOCUS_TIMER_CUSTOMIZATION;
+  const surfaceSettings = isRoomVariant ? customization.room : customization.solo;
+  const currentViewport = focusBg.currentViewport ?? detectBackdropViewport();
+  const dragSurface: TimerDragSurface = isRoomVariant ? "study-room" : "solo";
+  const dragSlot: TimerDragSlot = `${dragSurface}:${currentViewport}`;
+  const savedDragPosition = customization.freePositions?.[dragSlot] ?? null;
+  const updateFocusTimerCustomization = focusBg.updateTimerCustomization;
+  const handleSaveDragPosition = useCallback(
+    (point: TimerDragPoint | null) => {
+      updateFocusTimerCustomization?.((current) => withFreePosition(current, dragSlot, point));
+    },
+    [updateFocusTimerCustomization, dragSlot]
+  );
+  const timerDragConfig = useMemo(
+    () => ({
+      surface: dragSurface,
+      viewport: currentViewport,
+      savedPosition: savedDragPosition,
+      onSavePosition: handleSaveDragPosition,
+    }),
+    [dragSurface, currentViewport, savedDragPosition, handleSaveDragPosition]
+  );
+
   const soloPlacement = useMemo(
     () =>
-      resolveTimerPlacement(soloSettings, {
+      resolveTimerPlacement(surfaceSettings, {
         layoutKey: focusBg.layoutKey,
         position: focusBg.activeBackground?.timerPosition,
         focalX: focusBg.activeBackground?.focalX,
       }),
-    [soloSettings, focusBg.layoutKey, focusBg.activeBackground]
+    [surfaceSettings, focusBg.layoutKey, focusBg.activeBackground]
   );
   const soloTimerPlacement = useMemo(
     () => ({
@@ -161,7 +189,7 @@ function FocusContent({
   // flushes; mirror tabs display the synced epoch state read-only. Explicit
   // user actions take over leadership first. The server (adopt-POST + row
   // locks + delta accounting + monotonic durations) is the final authority.
-  const { isPrimary, isPrimaryRef, acquireLeadership, releaseLeadership } =
+  const { isPrimary, isPrimaryRef, isMirror, acquireLeadership, releaseLeadership } =
     useTimerLeadership(cacheKey);
 
   // Timer state (displayed values are always DERIVED from the epoch snapshot;
@@ -801,9 +829,32 @@ function FocusContent({
         syncStateFromSnapshot();
       } catch { /* Keep the last valid snapshot. */ }
     };
+    const onForceEnded = (event: Event) => {
+      const detail = (event as CustomEvent<{ ownerId?: number; roomId?: number | null }>).detail;
+      if (!user || endingRef.current || detail?.ownerId !== user.id) return;
+      if (detail?.roomId != null && (!isRoomVariant || (roomShell.roomId != null && roomShell.roomId !== detail.roomId))) {
+        return;
+      }
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+      snapRef.current = pauseSnapshot(snapRef.current, Date.now());
+      snapRef.current.phase = "done";
+      endingRef.current = true;
+      setIsPaused(true);
+      isPausedRef.current = true;
+      setPhase("done");
+      phaseRef.current = "done";
+      releaseLeadership();
+    };
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, [cacheKey, user, isPrimaryRef, router, releaseLeadership, syncStateFromSnapshot, leaveAfterEnd]);
+    window.addEventListener(TIMER_FORCE_ENDED_EVENT, onForceEnded);
+    return () => {
+      window.removeEventListener("storage", onStorage);
+      window.removeEventListener(TIMER_FORCE_ENDED_EVENT, onForceEnded);
+    };
+  }, [cacheKey, user, isPrimaryRef, isRoomVariant, roomShell.roomId, router, releaseLeadership, syncStateFromSnapshot, leaveAfterEnd]);
 
   // ─── Fetch Quest Data if questId is present ────────
   useEffect(() => {
@@ -1311,7 +1362,9 @@ function FocusContent({
       const journal = ensureJournal();
       if (!user) throw new Error("Sign in to save your session.");
       const d = deriveTimer(snapRef.current, Date.now());
-      getTimerSync(user.id).finish(journal.clientKey, d.focusSec, d.breakSec, completeQuest);
+      const sync = getTimerSync(user.id);
+      sync.finish(journal.clientKey, d.focusSec, d.breakSec, completeQuest);
+      sync.wake();
       snapRef.current.phase = "done"; phaseRef.current = "done"; setPhase("done");
       broadcastSnapshot();
     } catch {
@@ -1322,6 +1375,9 @@ function FocusContent({
     }
     // The journal's terminal marker also protects reloads when cache removal fails.
     try { localStorage.removeItem(cacheKey); sessionStorage.removeItem(timerKey); sessionStorage.removeItem("runningTimerSeconds"); } catch { /* End remains durable. */ }
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent(LOCAL_TIMER_CHANGED_EVENT, { detail: { ownerId: user?.id ?? null } }));
+    }
     try {
       const raw = localStorage.getItem(legacyCacheKey);
       const cached = raw ? JSON.parse(raw) : null;
@@ -1334,6 +1390,18 @@ function FocusContent({
       document.documentElement.removeAttribute("data-focus-autofullscreen");
       void document.exitFullscreen().catch(() => {});
     }
+    // Optimistically clear active-session fields in AuthProvider so navigating
+    // back to /timer or /social never flashes the top-center bar while END drains.
+    mutateUser?.({
+      activeSessionId: null,
+      activeSessionStartedAt: null,
+      activeSessionRunningSince: null,
+      activeSessionState: null,
+      activeSessionSubjectId: null,
+      activeSessionSubjectName: null,
+      activeSessionQuestId: null,
+      activeSessionStudySeconds: 0,
+    });
     endedLocallyRef.current = true;
     releaseLeadership(); announceSessionEnd(); if (endRedirect === null || navigator.onLine !== false) leaveAfterEnd();
   };
@@ -1350,6 +1418,8 @@ function FocusContent({
       breakSeconds: breakSecondsRef.current,
       subjectName: subjectName || null,
       questTitle: questData?.title || null,
+      endedAt: Date.now(),
+      ownerId: user?.id ?? null,
     };
     try {
       localStorage.setItem(SESSION_SUMMARY_KEY, JSON.stringify(summary));
@@ -1535,8 +1605,11 @@ function FocusContent({
       {/* Mirror-tab notice: another tab is the single writer for this
           session. Display stays synced; the next explicit action here
           takes over leadership. */}
-      {!isPrimary && (
-        <div className="relative z-40 shrink-0 mb-3 max-w-full px-4 py-2 rounded-full border border-amber-500/40 bg-amber-500/10 backdrop-blur-xl text-amber-300 text-xs text-center font-bold uppercase tracking-wider">
+      {isMirror && !isEnding && (
+        <div
+          data-timer-obstacle="mirror-banner"
+          className="relative z-40 shrink-0 mb-3 max-w-full px-4 py-2 rounded-full border border-amber-500/40 bg-amber-500/10 backdrop-blur-xl text-amber-300 text-xs text-center font-bold uppercase tracking-wider"
+        >
           {simple ? "Viewing only" : "Timer is running in another tab of this browser — your next action will take over"}
         </div>
       )}
@@ -1593,6 +1666,7 @@ function FocusContent({
           category={focusBg.activeCategory}
           layoutKey={soloPlacement.layoutKey}
           placement={soloTimerPlacement}
+          drag={timerDragConfig}
           formatTime={formatTime}
         />
       </FocusClockProvider>
@@ -1602,6 +1676,7 @@ function FocusContent({
         {endError && (
           <motion.div
             role="alert"
+            data-timer-obstacle="end-error"
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
@@ -1717,6 +1792,7 @@ function FocusContent({
           activeSource={focusBg.activeSource}
           activeCustomBackground={focusBg.activeCustomBackground}
           onSelectCustomBackground={focusBg.selectCustomBackground}
+          currentViewport={currentViewport}
         />
       </div>
     </FocusToolsProvider>

@@ -25,6 +25,8 @@ export interface ChatMessage {
 interface Options {
   sessionId?: number | null; pageContext?: ChatRequest["pageContext"]; modelPreference?: string; multipart?: boolean;
   enabled?: boolean; onSession?: (value: ChatReply) => void; onQuotaRefresh?: () => void;
+  /** Called once on a live reply when Sylvie hands structured planning fields directly to the Planner. */
+  onPlannerHandoff?: (handoff: SylviePlannerHandoff) => void;
   /** The website's Sylvie conversation runs on the chat surface. Every surface sends the student's thinking and include choices. */
   rich?: boolean;
   /** Which runtime a rich conversation runs on: the website's chat (default) or the Workspace canvas, which can be sent shared windows. */
@@ -195,16 +197,18 @@ export function useSylvieChat(options: Options) {
       if (frame.current !== null) cancelAnimationFrame(frame.current); frame.current = null;
       adoptSession(reply);
       const content = reply.aiMessage?.content || reply.reply || reply.message || "No answer came through. Refresh the conversation before trying again.";
+      const liveHandoff = reply.aiMessage?.plannerHandoff ?? reply.plannerHandoff;
       setMessages(previous => previous.map(message => message.id === userId ? { ...message, serverId: reply.userMessage?.id, attachmentUrl: reply.userMessage?.attachmentUrl, attachments: reply.userMessage?.attachments, createdAt: reply.userMessage?.createdAt }
         : message.id === aiId ? { ...message, content, label: undefined, status: reply.aiMessage?.truncated ? "incomplete" : "complete", serverId: reply.aiMessage?.id, createdAt: reply.aiMessage?.createdAt,
           modelUsed: reply.aiMessage?.modelUsed || reply.modelUsed,
-          pendingAction: reply.aiMessage?.pendingAction ?? reply.pendingAction, plannerHandoff: reply.aiMessage?.plannerHandoff ?? reply.plannerHandoff } : message));
+          pendingAction: reply.aiMessage?.pendingAction ?? reply.pendingAction, plannerHandoff: liveHandoff } : message));
       invalidateClientCache("/api/system-messages"); invalidateClientCache("/api/chats");
       if (reply.calendarChanged) {
         invalidateClientCache("/api/calendar/personal");
         window.dispatchEvent(new Event("calendar-content-updated"));
       }
       latest.current.onQuotaRefresh?.();
+      if (liveHandoff?.autoGenerate) latest.current.onPlannerHandoff?.(liveHandoff);
       return true;
     } catch (error) {
       if (!current()) return false;

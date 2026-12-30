@@ -1,5 +1,5 @@
 import { selectedCompanionsForUsers } from "./pixel-companion-service";
-import { storedStudySeconds, studySessionIsRunning } from "./session-math";
+import { storedStudySeconds, studySessionIsPubliclyLive } from "./session-math";
 import { prisma } from "@/lib/prisma";
 import { getRelationship, isVisible } from "@/lib/privacy";
 import { Relationship } from "@/lib/privacy-types";
@@ -247,6 +247,7 @@ export async function getProfileDossier(
             startedAt: true,
             endedAt: true,
             executionState: true,
+            runningSince: true,
           },
         }).catch(() => [])
       : Promise.resolve([]),
@@ -262,7 +263,7 @@ export async function getProfileDossier(
       const seconds = storedStudySeconds(s);
       todayStudySeconds += seconds;
       if (s.executionState === "ENDED") completedTodaySeconds += seconds;
-      if (studySessionIsRunning(s, now.getTime()) && !activeSessionStartedAt) activeSessionStartedAt = s.startedAt.toISOString();
+      if (studySessionIsPubliclyLive(s, now.getTime()) && !activeSessionStartedAt) activeSessionStartedAt = s.startedAt.toISOString();
       continue;
     }
     if (!s.endedAt) {

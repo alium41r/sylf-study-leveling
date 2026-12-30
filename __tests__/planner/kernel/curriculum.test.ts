@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  addDays, applyCorrections, boundCorrections, codeIn, compileStudyPath, describePath, diffDays, outlineKey, outlineKeys, editSyllabus, inferPreset, normalizeSyllabus, paperLabel, parseTopicCommand, shortTitle, parseTopicList, pathPhases, questDescription, seededRandom, solve, verify,
+  addDays, applyCorrections, boundCorrections, codeIn, compileStudyPath, describePath, diffDays, isFullScopeConfirmation, outlineKey, outlineKeys, editSyllabus, inferPreset, normalizeSyllabus, paperLabel, parseTopicCommand, shortTitle, parseTopicList, pathPhases, questDescription, scopeSyllabus, seededRandom, solve, verify,
   type Syllabus, type WorkModel,
 } from "@/lib/planner/kernel";
 import { catalogSyllabus, linkTopics, matchSyllabi } from "@/lib/planner/catalog/syllabi";
@@ -413,5 +413,47 @@ describe("syllabus library keys and corrections", () => {
     expect(new Set(fixed.units.map((u) => u.key)).size).toBe(4);
     expect(fixed.papers[0].marks).toBe(60);
     expect(fixed.identity?.edition).toBe("2025–2027");
+  });
+
+  it("narrows an official syllabus to strictly the requested chapters (e.g. first three chapters)", () => {
+    const full = p1();
+    expect(full.units.length).toBeGreaterThanOrEqual(6);
+
+    const firstThreeWords = scopeSyllabus(full, "Maths CIE A-Levels Cambridge first three chapters");
+    expect(firstThreeWords.scoped).toBe(true);
+    expect(firstThreeWords.syllabus.units).toHaveLength(3);
+    expect(firstThreeWords.syllabus.units.map((u) => u.title)).toEqual(
+      full.units.slice(0, 3).map((u) => u.title),
+    );
+
+    const answerChoice = scopeSyllabus(full, "Just the first three chapters");
+    expect(answerChoice.scoped).toBe(true);
+    expect(answerChoice.syllabus.units).toHaveLength(3);
+
+    const range = scopeSyllabus(full, "chapters 2-4");
+    expect(range.scoped).toBe(true);
+    expect(range.syllabus.units.map((u) => u.title)).toEqual(
+      full.units.slice(1, 4).map((u) => u.title),
+    );
+
+    const lastTwo = scopeSyllabus(full, "last 2 topics");
+    expect(lastTwo.scoped).toBe(true);
+    expect(lastTwo.syllabus.units.map((u) => u.title)).toEqual(
+      full.units.slice(-2).map((u) => u.title),
+    );
+
+    const listed = scopeSyllabus(full, "chapters 1, 3 and 5");
+    expect(listed.scoped).toBe(true);
+    expect(listed.syllabus.units.map((u) => u.title)).toEqual([
+      full.units[0].title,
+      full.units[2].title,
+      full.units[4].title,
+    ]);
+
+    // Must not falsely slice on Paper numbers or full-course requests
+    expect(scopeSyllabus(full, "CAIE A-Level Maths Paper 1 and Paper 2").scoped).toBe(false);
+    expect(scopeSyllabus(full, "Cover the whole course").scoped).toBe(false);
+    expect(isFullScopeConfirmation("Cover the whole course")).toBe(true);
+    expect(isFullScopeConfirmation("Just the first three chapters")).toBe(false);
   });
 });

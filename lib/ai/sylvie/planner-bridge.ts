@@ -4,16 +4,34 @@
  * It is client safe and contains no provider, persistence or scheduling code.
  */
 import { z } from "zod";
-import { COPILOT_LIMITS } from "@/lib/planner/copilot/contracts";
+
+const MAX_HANDOFF_MESSAGE_CHARS = 600;
+const MAX_HANDOFF_RECENT_TURNS = 8;
+
+export const SylviePlannerFieldsSchema = z.strictObject({
+  title: z.string().trim().min(1).max(200),
+  preset: z.enum(["auto", "exam", "course", "mastery", "skill", "assignment", "reading"]).optional(),
+  due: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+  minutesPerDay: z.number().int().min(15).max(480).nullable().optional(),
+  topics: z.string().max(4000).nullable().optional(),
+  weak: z.string().max(400).nullable().optional(),
+  level: z.string().max(200).nullable().optional(),
+  notes: z.string().max(2000).nullable().optional(),
+});
+export type SylviePlannerFields = z.infer<typeof SylviePlannerFieldsSchema>;
 
 export const SylviePlannerHandoffSchema = z.strictObject({
   schemaVersion: z.literal(1),
   id: z.string().min(8).max(60).regex(/^[a-zA-Z0-9_-]+$/),
-  request: z.string().trim().min(1).max(COPILOT_LIMITS.maxMessageChars),
+  request: z.string().trim().min(1).max(MAX_HANDOFF_MESSAGE_CHARS),
   mode: z.enum(["EXAM", "ROADMAP", "MASTERY"]),
   kind: z.enum(["NEW_PLAN", "REPLAN"]),
   recent: z.array(z.strictObject({ role: z.literal("STUDENT"), text: z.string().min(1).max(300) }))
-    .max(COPILOT_LIMITS.maxRecentTurns),
+    .max(MAX_HANDOFF_RECENT_TURNS),
+  /** Structured fields collected by Sylvie in chat mode to populate the Planner composer directly. */
+  fields: SylviePlannerFieldsSchema.optional(),
+  /** When true, Planner auto-fills the composer fields and starts generating a proposal for the student to accept or reject. */
+  autoGenerate: z.boolean().optional(),
 });
 export type SylviePlannerHandoff = z.infer<typeof SylviePlannerHandoffSchema>;
 
@@ -61,7 +79,7 @@ export function preparePlannerHandoff(input: {
   preferences?: readonly StatedPreference[];
   id?: string;
 }): SylviePlannerHandoff {
-  const request = input.message.trim().slice(0, COPILOT_LIMITS.maxMessageChars);
+  const request = input.message.trim().slice(0, MAX_HANDOFF_MESSAGE_CHARS);
   const recent: SylviePlannerHandoff["recent"] = [];
   const seen = new Set<string>([request]);
   const add = (text: string) => {
@@ -82,7 +100,7 @@ export function preparePlannerHandoff(input: {
     relevant.unshift(said(turn));
   }
   for (const text of relevant) add(text);
-  const boundedRecent = recent.slice(-COPILOT_LIMITS.maxRecentTurns);
+  const boundedRecent = recent.slice(-MAX_HANDOFF_RECENT_TURNS);
   const context = [...boundedRecent.map((turn) => turn.text), request].join(" ");
   const kind = REPLAN.test(request) || (/\b(?:lighter|behind|less time|more time|rework|adjust it|change it)\b/i.test(request) && REQUEST.test(context))
     ? "REPLAN" : "NEW_PLAN";
@@ -97,5 +115,37 @@ export function preparePlannerHandoff(input: {
     mode,
     kind,
     recent: boundedRecent,
+  });
+}
+
+/**
+ * Builds a validated structured handoff from Sylvie's chat-mode planning interview.
+ * Never writes goals or quests directly — Planner still generates a proposal that the student accepts or rejects.
+ */
+export function prepareStructuredPlannerHandoff(
+  fields: SylviePlannerFields,
+  options: { id?: string; autoGenerate?: boolean } = {},
+): SylviePlannerHandoff {
+  const clean = SylviePlannerFieldsSchema.parse(fields);
+  const mode: SylviePlannerHandoff["mode"] =
+    clean.preset === "exam"
+      ? "EXAM"
+      : clean.preset === "mastery"
+        ? "MASTERY"
+        : "ROADMAP";
+  const summaryParts = [
+    clean.title,
+    clean.level ? `(${clean.level})` : null,
+    clean.due ? `by ${clean.due}` : null,
+  ].filter(Boolean);
+  return SylviePlannerHandoffSchema.parse({
+    schemaVersion: 1,
+    id: options.id ?? crypto.randomUUID(),
+    request: summaryParts.join(" ").slice(0, MAX_HANDOFF_MESSAGE_CHARS),
+    mode,
+    kind: "NEW_PLAN",
+    recent: [],
+    fields: clean,
+    autoGenerate: options.autoGenerate !== false,
   });
 }

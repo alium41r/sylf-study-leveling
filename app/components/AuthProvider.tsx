@@ -58,6 +58,13 @@ export interface UserStats {
   todayStudySeconds?: number;
   completedTodaySeconds?: number;
   activeSessionStartedAt?: string | null;
+  activeSessionState?: "RUNNING" | "PAUSED" | null;
+  activeSessionRunningSince?: string | null;
+  activeSessionId?: number | null;
+  activeSessionSubjectId?: number | null;
+  activeSessionSubjectName?: string | null;
+  activeSessionQuestId?: number | null;
+  activeSessionStudySeconds?: number;
   sylph: number;
   hasCompletedOnboarding: boolean;
   isAdmin?: boolean;
@@ -314,7 +321,15 @@ export function AuthProvider({
       ttlMs: 15_000,
       staleMs: 120_000,
     });
-    if (!cachedEntry || cachedEntry.stale) {
+    const pathname = typeof window !== "undefined" ? window.location.pathname : "";
+    const isGuestAuthRoute =
+      pathname === "/login" ||
+      pathname === "/register" ||
+      pathname === "/forgot-password" ||
+      pathname === "/reset-password";
+    if (isGuestAuthRoute && !cachedEntry && !initialUser?.id) {
+      queueMicrotask(() => { if (!cancelled) setIsLoading(false); });
+    } else if (!cachedEntry || cachedEntry.stale) {
       void refreshStats().finally(() => { if (!cancelled) setIsLoading(false); });
     }
     const retry = () => {

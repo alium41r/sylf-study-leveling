@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactN
 import Link from "next/link";
 import { Bell, Brain, Check, Clock, Coffee, Compass, Flag, Flame, Hourglass, Infinity as InfinityIcon, Moon, Repeat, RotateCcw, SlidersHorizontal, Sparkles, Target, Timer, Tv } from "lucide-react";
 import { Button, IconButton, Slider } from "@/app/components/aloft/ui";
+import { useSuperSimple } from "@/app/components/super-simple";
 import { HubCard, HubPage, HubState } from "../../components/hub";
 import { ModeDial } from "./ModeDial";
 import { ModeRing } from "./ModeRing";
@@ -55,6 +56,7 @@ const minuteSnapshot = () => Math.floor(Date.now() / 60_000) * 60_000;
 const minuteServerSnapshot = () => 0;
 
 export function ModesSettingsScreen() {
+  const { simple } = useSuperSimple();
   const ready = useSyncExternalStore(subscribeToHydration, clientSnapshot, serverSnapshot);
   const now = useSyncExternalStore(subscribeMinute, minuteSnapshot, minuteServerSnapshot);
   const [modes, setModes] = useState<StudyMode[]>(() => {
@@ -162,7 +164,7 @@ export function ModesSettingsScreen() {
           <HubCard as="section" label={`${selected.name} settings`} className={styles.hero}>
             <div className={styles.heroHead}>
               <h2 className={styles.modeName}>{selected.name}</h2>
-              {selected.settings.length > 0 && (
+              {!simple && selected.settings.length > 0 && (
                 <span className={styles.tuneButton}>
                   <IconButton label="Tune" icon={<SlidersHorizontal size={18} aria-hidden="true" />} onClick={() => setTuneOpen(true)} />
                 </span>
@@ -177,13 +179,13 @@ export function ModesSettingsScreen() {
                   {formatMinutes(plan.total)}
                 </span>
               )}
-              {endsAt && (
+              {!simple && endsAt && (
                 <span role="img" aria-label={`Finishes at ${endsAt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`}>
                   <Flag size={16} aria-hidden="true" />
                   {endsAt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
                 </span>
               )}
-              {fit && (
+              {!simple && fit && (
                 <span className={styles.fitChip} aria-live="polite">
                   {suggestion?.id === selected.id && <Sparkles size={13} aria-hidden="true" />}
                   {fit.rounds === 0 ? "No full round" : `${fit.rounds} ${fit.rounds === 1 ? "round" : "rounds"}`}
@@ -206,10 +208,12 @@ export function ModesSettingsScreen() {
             </div>
           </HubCard>
 
-          <HubCard as="div" className={styles.fitCard}>
-            <Clock size={20} className={styles.fitIcon} aria-hidden="true" />
-            <Slider label="I have" value={available ?? FIT_DEFAULT} min={15} max={240} step={5} format={formatMinutes} onPreview={previewFit} onCommit={() => {}} />
-          </HubCard>
+          {!simple && (
+            <HubCard as="div" className={styles.fitCard}>
+              <Clock size={20} className={styles.fitIcon} aria-hidden="true" />
+              <Slider label="I have" value={available ?? FIT_DEFAULT} min={15} max={240} step={5} format={formatMinutes} onPreview={previewFit} onCommit={() => {}} />
+            </HubCard>
+          )}
 
           {ranges.length > 0 && (
             <HubCard as="div" className={styles.controls}>

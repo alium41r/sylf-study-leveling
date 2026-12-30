@@ -15,7 +15,7 @@ async function main() {
   const attempts = new AttemptService(new PlannerDatabase(pool));
   // Reuse the existing deployment admission flag. Step 5 supplies supervised
   // handlers; the generation endpoint and deployment cutover remain Step 6.
-  const handlers = process.env.PLANNER_V2_DURABLE_CORE_ENABLED === "true" ? createCompilerHandlers(attempts) : {};
+  const handlers = process.env.PLANNER_V2_DURABLE_CORE_ENABLED !== "false" ? createCompilerHandlers(attempts) : {};
   const worker = new PlannerWorker(attempts, handlers);
   const health = await worker.readiness();
   if (!health.compatible) throw new Error("WORKER_SCHEMA_MISMATCH");

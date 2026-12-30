@@ -1,30 +1,31 @@
 .card {
   position: fixed;
-  right: max(16px, env(safe-area-inset-right, 0px));
-  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-  z-index: 45;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: min(296px, calc(100vw - 24px));
-  padding: 12px 14px;
-  border-radius: var(--aloft-radius-lg, 16px);
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 48;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(520px, calc(100vw - 260px));
+  min-height: 40px;
+  padding: 5px 6px 5px 12px;
+  border-radius: var(--aloft-radius-full, 999px);
   background: color-mix(in srgb, var(--aloft-float, var(--bg-panel)) 92%, transparent);
   backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--aloft-line-strong, var(--aloft-line, var(--border-subtle)));
-  box-shadow: var(--aloft-shadow-float, 0 12px 32px rgba(0, 0, 0, 0.24));
+  box-shadow: var(--aloft-shadow-float, 0 10px 28px rgba(0, 0, 0, 0.22));
   color: var(--aloft-ink, var(--text-primary));
   font-family: var(--aloft-font-interface, inherit);
 }
 
 .bodyBtn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  padding: 0;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+  padding: 2px 4px 2px 0;
   border: 0;
   background: transparent;
   color: inherit;
@@ -34,23 +35,9 @@
 }
 
 .bodyBtn:focus-visible {
-  outline: 2px solid var(--aloft-accent, var(--accent-primary));
-  outline-offset: 4px;
+  outline: 2px solid var(--aloft-focus, var(--aloft-accent, var(--accent-primary)));
+  outline-offset: 3px;
   border-radius: var(--aloft-radius-sm, 8px);
-}
-
-.meta {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.roomRow {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
 }
 
 .liveDot {
@@ -61,6 +48,12 @@
   background: var(--aloft-positive, var(--status-green, #22c55e));
   box-shadow: 0 0 0 0 color-mix(in srgb, var(--aloft-positive, var(--status-green, #22c55e)) 60%, transparent);
   animation: pulseDot 2s ease-out infinite;
+}
+
+.liveDot[data-tone="paused"] {
+  background: var(--aloft-caution, var(--status-gold, #f59e0b));
+  box-shadow: none;
+  animation: none;
 }
 
 @keyframes pulseDot {
@@ -75,36 +68,57 @@
   }
 }
 
+.meta {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+}
+
 .roomName {
-  font-family: var(--aloft-font-voice, inherit);
-  font-size: 0.875rem;
+  font-family: var(--aloft-font-voice, var(--aloft-font-interface, inherit));
+  font-size: 0.8125rem;
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.2;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  max-width: 150px;
+}
+
+.sep {
+  flex: 0 0 auto;
+  font-size: 0.72rem;
+  color: var(--aloft-ink-faint, var(--text-muted));
 }
 
 .label {
+  flex: 0 0 auto;
   font-size: 0.72rem;
+  font-weight: 500;
   color: var(--aloft-ink-soft, var(--text-secondary));
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 .clock {
   flex: 0 0 auto;
+  padding-left: 2px;
   font-family: var(--aloft-font-instrument, inherit);
-  font-size: 1.05rem;
+  font-size: 0.875rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.01em;
   color: var(--aloft-ink, var(--text-primary));
+  white-space: nowrap;
 }
 
 .actions {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
+  flex: 0 0 auto;
 }
 
 .returnBtn,
@@ -112,31 +126,31 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 12px;
+  gap: 4px;
+  min-height: 28px;
+  padding: 0 10px;
   border-radius: var(--aloft-radius-full, 999px);
   font: inherit;
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
   transition: background var(--aloft-duration-lift, 150ms) var(--aloft-ease-lift, ease),
-    border-color var(--aloft-duration-lift, 150ms) var(--aloft-ease-lift, ease);
+    border-color var(--aloft-duration-lift, 150ms) var(--aloft-ease-lift, ease),
+    opacity var(--aloft-duration-lift, 150ms) var(--aloft-ease-lift, ease);
 }
 
 .returnBtn {
-  flex: 1 1 auto;
   border: 0;
   background: var(--aloft-accent, var(--accent-primary));
-  color: var(--aloft-accent-on, var(--text-on-accent));
+  color: var(--aloft-accent-on, var(--accent-foreground, #ffffff));
 }
 
 .returnBtn:hover {
-  filter: brightness(1.06);
+  opacity: 0.92;
 }
 
 .leaveBtn {
-  flex: 0 0 auto;
   border: 1px solid var(--aloft-line, var(--border-subtle));
   background: transparent;
   color: var(--aloft-critical, var(--status-red));
@@ -154,41 +168,51 @@
 
 .returnBtn:focus-visible,
 .leaveBtn:focus-visible {
-  outline: 2px solid var(--aloft-accent, var(--accent-primary));
+  outline: 2px solid var(--aloft-focus, var(--aloft-accent, var(--accent-primary)));
   outline-offset: 2px;
+}
+
+@media (max-width: 1024px) {
+  .sep,
+  .label {
+    display: none;
+  }
+
+  .roomName {
+    max-width: 112px;
+  }
 }
 
 @media (max-width: 767px) {
   .card {
-    left: max(12px, env(safe-area-inset-left, 0px));
-    right: max(12px, env(safe-area-inset-right, 0px));
-    bottom: calc(var(--mobile-bottom-nav-height, 56px) + env(safe-area-inset-bottom, 0px) + 10px);
-    width: auto;
-    flex-direction: row;
-    align-items: center;
-    gap: 10px;
-    padding: 10px 12px;
+    top: calc(var(--mobile-top-bar-height, 52px) + env(safe-area-inset-top, 0px) + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(360px, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
+    min-height: 44px;
+    padding: 4px 6px 4px 12px;
+    gap: 6px;
   }
 
   .bodyBtn {
-    flex: 1 1 auto;
-    min-width: 0;
-    gap: 10px;
+    min-height: 36px;
+    gap: 7px;
+  }
+
+  .roomName {
+    max-width: 96px;
   }
 
   .clock {
-    font-size: 0.9375rem;
-  }
-
-  .actions {
-    flex: 0 0 auto;
-    gap: 6px;
+    font-size: 0.84rem;
   }
 
   .returnBtn,
   .leaveBtn {
-    min-height: 44px;
-    padding: 0 12px;
+    min-height: 36px;
+    min-width: 36px;
+    padding: 0 11px;
   }
 
   .returnLabel {

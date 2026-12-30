@@ -1,12 +1,16 @@
+import { readFileSync, statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { createAvatar, type AvatarMotion } from "@/lib/world/actors/avatar";
 import { createDragon, type DragonInput } from "@/lib/world/actors/dragon";
+import { GLIDER_IDS } from "@/lib/world/actors/glider";
 import { DEFAULT_LOOK, TUNIC_COLOURS, parseLook } from "@/lib/world/actors/looks";
 import { PETS } from "@/lib/world/actors/pets";
 import { seeded } from "@/lib/world/actors/rig";
 import { createSylvie, type SylvieInput } from "@/lib/world/actors/sylvie";
+import { TRAIL_IDS, createTrail } from "@/lib/world/actors/trail";
 import { WEAR_IDS, wearMaterial, wearModel, wearPiece } from "@/lib/world/actors/wear";
+import { WEARABLES } from "@/lib/world/market/catalog";
 
 const still: AvatarMotion = { speed: 0, vy: 0, grounded: true, turnRate: 0, accel: 0, gliding: false, sitting: false, landed: 0, gesture: null, reducedMotion: false };
 
@@ -239,7 +243,7 @@ describe("clothes", () => {
 
   it("keeps hair under every hat and hood, whatever the style", () => {
     for (const hairStyle of [0, 1, 2, 3] as const) {
-      for (const head of ["wear:hat-wool", "wear:hat-cat", "wear:hat-straw", "wear:hood-keeper"]) {
+      for (const head of ["wear:hat-wool", "wear:hat-cat", "wear:hat-straw", "wear:hood-keeper", "wear:hat-explorer", "wear:cap-scholar"]) {
         const avatar = createAvatar({ ...DEFAULT_LOOK, hairStyle });
         avatar.setWear({ head, neck: null, back: null });
         avatar.update(1 / 60, still);
@@ -255,7 +259,7 @@ describe("clothes", () => {
 
   it("stays above the ground standing, running and sitting", () => {
     const avatar = createAvatar({ ...DEFAULT_LOOK });
-    for (const back of ["wear:cape-plain", "wear:cape-night", "wear:lantern-belt", "wear:satchel"]) {
+    for (const back of ["wear:cape-plain", "wear:cape-night", "wear:lantern-belt", "wear:satchel", "wear:pack-books", "wear:wings-paper"]) {
       avatar.setWear({ head: null, neck: null, back });
       for (const motion of [still, { ...still, speed: 6 }, { ...still, sitting: true }, { ...still, sitting: true, pose: "floor" as const }]) {
         for (let frame = 0; frame < 90; frame++) avatar.update(1 / 60, motion);
@@ -372,5 +376,79 @@ describe("pets", () => {
     pet.setWear({ scarf: "pet:bell", bell: "toString", ribbon: null });
     expect(meshesOf(pet.group)).toHaveLength(bare);
     pet.dispose();
+  });
+});
+
+describe("flight", () => {
+  it("has a model for everything the catalogue lists, each in its own place", () => {
+    const material = wearMaterial();
+    for (const entry of WEARABLES) {
+      expect(wearModel(entry.id), entry.id).not.toBeNull();
+      const piece = wearPiece(entry.id, material);
+      expect(piece?.slot ?? entry.slot, entry.id).toBe(entry.slot);
+      expect(WEAR_IDS.includes(entry.id), entry.id).toBe(!["glider", "trail"].includes(entry.slot));
+    }
+    expect([...GLIDER_IDS, ...TRAIL_IDS].sort()).toEqual(WEARABLES.filter((entry) => entry.slot === "glider" || entry.slot === "trail").map((entry) => entry.id).sort());
+  });
+
+  it("swaps the glider's sails and goes back to the plain ones", () => {
+    const avatar = createAvatar({ ...DEFAULT_LOOK });
+    const gliding = { ...still, grounded: false, gliding: true };
+    const sails = () => {
+      for (let frame = 0; frame < 60; frame++) avatar.update(1 / 60, gliding);
+      return meshesOf(avatar.group).map(triangles).reduce((sum, count) => sum + count, 0);
+    };
+    const plain = sails();
+    const bare = { head: null, neck: null, back: null, trail: null };
+    for (const glider of GLIDER_IDS) {
+      avatar.setWear({ ...bare, glider });
+      expect(sails(), glider).not.toBe(plain);
+    }
+    avatar.setWear({ ...bare, glider: null });
+    expect(sails()).toBe(plain);
+    avatar.dispose();
+  });
+
+  it("sheds a pooled trail behind a moving person, in one draw, and clears it", () => {
+    for (const id of TRAIL_IDS) {
+      const trail = createTrail(id);
+      const at = { x: 0, y: 0, z: 0 };
+      const state = { position: at, moving: true, gliding: false, reducedMotion: false };
+      const mesh = () => trail.group.children[0] as THREE.InstancedMesh;
+      trail.update(1 / 60, state);
+      expect(mesh().visible, id).toBe(false);
+      for (let frame = 0; frame < 600; frame++) {
+        at.x += 0.1;
+        trail.update(1 / 60, state);
+      }
+      expect(trail.group.children).toHaveLength(1);
+      expect(mesh().count).toBeLessThan(60);
+      expect(mesh().visible).toBe(true);
+      expect(trail.group.position.lengthSq()).toBe(0);
+      for (let frame = 0; frame < 300; frame++) trail.update(1 / 60, { ...state, moving: false });
+      expect(mesh().visible).toBe(false);
+      at.x = Number.NaN;
+      trail.update(1 / 60, state);
+      trail.update(Number.NaN, state);
+      expect(Array.from(mesh().instanceMatrix.array).every(Number.isFinite)).toBe(true);
+      trail.dispose();
+    }
+    const nothing = createTrail("wear:trail-nothing");
+    nothing.update(1 / 60, { position: { x: 0, y: 0, z: 0 }, moving: true, gliding: false, reducedMotion: false });
+    expect(nothing.group.children).toHaveLength(0);
+    nothing.dispose();
+  });
+});
+
+describe("desk pet", () => {
+  it("lists four clips that fill the sheet end to end, in a small file", () => {
+    const sheet = JSON.parse(readFileSync("public/world/desk-pet/dragon.json", "utf8")) as { cell: number; columns: number; clips: Record<string, { from: number; count: number }> };
+    expect(sheet.cell).toBe(192);
+    let next = 0;
+    for (const [name, count] of [["sleep", 8], ["wake", 6], ["idle", 8], ["hop", 8]] as const) {
+      expect(sheet.clips[name]).toMatchObject({ from: next, count });
+      next += count;
+    }
+    expect(statSync("public/world/desk-pet/dragon.webp").size).toBeLessThan(250_000);
   });
 });

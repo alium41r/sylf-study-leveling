@@ -4,7 +4,9 @@
  */
 import * as THREE from "three";
 import type { WearSlot } from "../contracts";
+import { GLIDER_IDS, buildSails } from "./glider";
 import { Part, joinGeometry, morphOf } from "./rig";
+import { TRAIL_IDS, buildTrailSample } from "./trail";
 
 /** How a hat treats the hair under it: clipped to its crown, or tucked right inside a hood. */
 export type HairCover = "none" | "hat" | "hood";
@@ -14,7 +16,8 @@ interface Piece {
   /** The joint's position in the standing avatar; the mesh's vertices are relative to it. */
   pivot: readonly [number, number, number];
   cover: HairCover;
-  build(solid: Part, glow: Part): void;
+  /** `flat` is for small details: sharp edged, a quarter of the triangles. */
+  build(solid: Part, glow: Part, flat: Part): void;
   /** Shapes to blend to, in model space: `lift` as the wind takes it, `sit` out of the way of a seat. */
   lift?: (point: THREE.Vector3) => void;
   sit?: (point: THREE.Vector3) => void;
@@ -246,6 +249,152 @@ const lanternBelt: Piece = {
   },
 };
 
+/** A small diamond of light, stepped from tall to wide. */
+function star(p: Part, x: number, y: number, r: number, z: number, hex: number): void {
+  p.box(x - r * 0.25, y - r, z, x + r * 0.25, y + r, z + 0.008, hex);
+  p.box(x - r * 0.55, y - r * 0.55, z, x + r * 0.55, y + r * 0.55, z + 0.01, hex);
+  p.box(x - r * 0.8, y - r * 0.2, z, x + r * 0.8, y + r * 0.2, z + 0.012, hex);
+}
+
+const crownFlower = head((p, _, fine) => {
+  const vine = 0x6d9a4e;
+  p.box(-0.255, 1.792, -0.248, 0.255, 1.832, -0.212, vine);
+  p.box(-0.255, 1.792, 0.224, 0.255, 1.832, 0.262, vine);
+  pair(p, 0.22, 1.79, -0.215, 0.258, 1.83, 0.228, vine);
+  const petals = [0xe98fa8, 0xf6f1e4, 0xc9a7e0, 0xf3c93c];
+  const at: readonly (readonly [number, number])[] = [
+    [-0.17, -0.245], [0, -0.252], [0.17, -0.245], [0.248, -0.11], [0.252, 0.08], [0.16, 0.252], [-0.02, 0.258], [-0.18, 0.252], [-0.252, 0.09], [-0.248, -0.1],
+  ];
+  at.forEach(([x, z], i) => {
+    const big = i % 3 === 1 ? 0.052 : 0.04;
+    fine.box(x - big, 1.797, z - big * 0.7, x + big, 1.857, z + big * 0.7, petals[i % 4]);
+    fine.box(x - big * 0.6, 1.787, z - big * 0.85, x + big * 0.6, 1.877, z + big * 0.85, petals[i % 4]);
+    fine.box(x - 0.014, 1.815, z - big * 0.95, x + 0.014, 1.845, z + big * 0.95, i % 4 === 3 ? 0xc0772f : 0xffd36a);
+  });
+}, "none");
+
+const explorer = head((p, _, fine) => {
+  const felt = 0xa9844f;
+  p.box(-0.37, 1.758, -0.3, 0.37, 1.795, 0.33, felt);
+  p.box(-0.3, 1.759, -0.38, 0.3, 1.794, 0.4, felt);
+  p.box(-0.262, 1.79, -0.25, 0.262, 1.9, 0.265, felt);
+  // A creased crown.
+  p.box(-0.22, 1.895, -0.21, -0.04, 1.955, 0.225, felt);
+  p.box(0.04, 1.895, -0.21, 0.22, 1.955, 0.225, felt);
+  p.box(-0.05, 1.895, -0.2, 0.05, 1.92, 0.215, 0x8d6c3f);
+  p.box(-0.27, 1.795, -0.258, 0.27, 1.845, 0.273, 0x5d3b2a);
+  fine.box(0.262, 1.81, -0.06, 0.285, 1.85, -0.015, GOLD);
+  fine.box(0.27, 1.84, -0.03, 0.295, 1.93, 0.03, 0x4f8a90);
+  fine.box(0.272, 1.92, 0.0, 0.292, 2.0, 0.06, 0x6fb0ae);
+  fine.box(0.274, 1.99, 0.035, 0.29, 2.05, 0.085, 0xd8453f);
+});
+
+const scholar = head((p, _, fine) => {
+  const gown = 0x343050;
+  p.box(-0.255, 1.765, -0.245, 0.255, 1.875, 0.262, gown);
+  p.box(-0.21, 1.87, -0.2, 0.21, 1.905, 0.215, gown);
+  p.box(-0.34, 1.9, -0.32, 0.34, 1.94, 0.33, 0x403b62);
+  fine.box(-0.04, 1.94, -0.035, 0.04, 1.962, 0.045, GOLD);
+  fine.box(-0.355, 1.94, -0.012, -0.02, 1.952, 0.012, GOLD);
+  fine.box(-0.372, 1.78, -0.014, -0.346, 1.952, 0.014, GOLD);
+  fine.box(-0.388, 1.7, -0.032, -0.33, 1.79, 0.032, 0xf3c96a);
+  fine.box(-0.384, 1.775, -0.028, -0.334, 1.8, 0.028, 0xb98a35);
+});
+
+const headphones = head((p, _, fine) => {
+  const shell = 0x4f8a90;
+  const deep = 0x3a6a72;
+  p.box(-0.19, 1.905, -0.035, 0.19, 1.95, 0.045, deep);
+  pair(p, 0.17, 1.86, -0.035, 0.255, 1.92, 0.045, deep);
+  pair(p, 0.235, 1.66, -0.028, 0.285, 1.875, 0.038, deep);
+  pair(p, 0.232, 1.52, -0.085, 0.29, 1.7, 0.095, CREAM);
+  pair(p, 0.285, 1.505, -0.1, 0.345, 1.715, 0.11, shell);
+  pair(fine, 0.343, 1.55, -0.055, 0.362, 1.67, 0.065, 0xe98fa8);
+}, "none");
+
+const starScarf: Piece = {
+  slot: "neck",
+  pivot: TORSO,
+  cover: "none",
+  build(p, glow, fine) {
+    const night = 0x2c3358;
+    const edge = 0x4a4f86;
+    pair(p, 0.085, 1.29, -0.175, 0.21, 1.4, 0.17, night);
+    p.box(-0.18, 1.283, -0.212, 0.18, 1.38, -0.12, night);
+    p.box(-0.175, 1.3, 0.11, 0.175, 1.39, 0.195, night);
+    // Two long ends down the front, one longer than the other.
+    p.box(0.035, 0.84, -0.212, 0.15, 1.3, -0.17, night);
+    p.box(-0.14, 1.02, -0.208, -0.04, 1.3, -0.17, edge);
+    for (const x of [0.042, 0.082, 0.122]) fine.box(x, 0.795, -0.205, x + 0.022, 0.845, -0.178, GOLD);
+    for (const x of [-0.133, -0.095, -0.062]) fine.box(x, 0.975, -0.2, x + 0.018, 1.025, -0.176, GOLD);
+    for (const [x, y, r, z] of [[0.072, 1.17, 0.022, -0.218], [0.118, 1.02, 0.015, -0.218], [0.064, 0.91, 0.019, -0.218], [-0.09, 1.11, 0.017, -0.214], [-0.1, 1.33, 0.014, -0.218], [0.11, 1.34, 0.018, -0.218]] as const) {
+      star(glow, x, y, r, z, 0xfff1b8);
+    }
+  },
+};
+
+const bookPack: Piece = {
+  slot: "back",
+  pivot: TORSO,
+  cover: "none",
+  build(p, _, fine) {
+    // Bottom, top, half width, how far out, how far to one side, cover.
+    const stack: readonly (readonly [number, number, number, number, number, number])[] = [
+      [0.83, 0.95, 0.23, 0.36, -0.012, 0x9c4038], [0.952, 1.05, 0.2, 0.33, 0.02, 0x3f6d52], [1.052, 1.165, 0.215, 0.345, -0.006, 0x46527f], [1.167, 1.235, 0.17, 0.31, 0.014, 0xb98a35],
+    ];
+    for (const [y0, y1, half, out, shift, cover] of stack) {
+      p.box(shift - half, y0, 0.16, shift + half, y0 + 0.022, out, cover);
+      p.box(shift - half, y1 - 0.022, 0.16, shift + half, y1, out, cover);
+      fine.box(shift - half + 0.012, y0 + 0.022, 0.16, shift + half - 0.012, y1 - 0.022, out - 0.012, 0xf1e8d0);
+      fine.box(shift - half, y0 + 0.022, 0.16, shift - half + 0.035, y1 - 0.022, out, cover);
+    }
+    // String round the stack and straps to the shoulders.
+    fine.box(-0.014, 0.82, 0.155, 0.014, 1.245, 0.372, 0xd9c096);
+    fine.box(-0.24, 1.005, 0.355, 0.245, 1.028, 0.368, 0xd9c096);
+    pair(p, 0.15, 1.22, 0.14, 0.2, 1.37, 0.18, LEATHER_DARK);
+    pair(p, 0.15, 1.34, -0.17, 0.2, 1.372, 0.15, LEATHER_DARK);
+    pair(p, 0.15, 1.05, -0.172, 0.2, 1.35, -0.145, LEATHER_DARK);
+  },
+  // Against a chair back the books are pressed in behind.
+  sit(point) {
+    if (point.z > 0.15) point.z = 0.15 + (point.z - 0.15) * 0.35;
+  },
+};
+
+const paperWings: Piece = {
+  slot: "back",
+  pivot: [0, 1.2, 0.17],
+  cover: "none",
+  build(p, _, fine) {
+    // Two rows of folded pages a side: the leading edge climbs to a point and the lower row hangs like feathers.
+    for (let i = 0; i < 6; i++) {
+      const x = 0.04 + i * 0.105;
+      const top = 1.3 + i * 0.075;
+      const fold = top - 0.19 + i * 0.012;
+      const tip = fold - 0.25 + i * 0.028 + (i % 2) * 0.045;
+      const z = 0.178 + i * 0.012;
+      pair(p, x, fold, z + 0.012, x + 0.112, top, z + 0.036, 0xfaf5e6);
+      pair(p, x + 0.008, tip, z, x + 0.098, fold + 0.01, z + 0.022, 0xe4dbc4);
+      // A ruled line: these were pages once.
+      pair(fine, x + 0.02, tip + 0.07, z + 0.02, x + 0.086, tip + 0.082, z + 0.026, 0x9db4cf);
+    }
+    pair(p, 0.66, 1.66, 0.25, 0.73, 1.72, 0.272, 0xfaf5e6);
+    p.box(-0.05, 1.08, 0.16, 0.05, 1.27, 0.2, 0xc4483a);
+  },
+  // Open a little in the wind: out, up and back.
+  lift(point) {
+    const out = Math.abs(point.x);
+    point.x *= 1.28;
+    point.y += out * 0.22;
+    point.z += out * 0.16;
+  },
+  // Folded close on a seat.
+  sit(point) {
+    point.x *= 0.6;
+    point.z = 0.165 + (point.z - 0.165) * 0.2;
+  },
+};
+
 const PIECES: Record<string, Piece> = {
   "wear:hat-wool": wool,
   "wear:hat-ribbon": ribbon,
@@ -259,6 +408,13 @@ const PIECES: Record<string, Piece> = {
   "wear:cape-dusk": capeDusk,
   "wear:cape-night": capeNight,
   "wear:lantern-belt": lanternBelt,
+  "wear:crown-flower": crownFlower,
+  "wear:hat-explorer": explorer,
+  "wear:cap-scholar": scholar,
+  "wear:headphones": headphones,
+  "wear:scarf-star": starScarf,
+  "wear:pack-books": bookPack,
+  "wear:wings-paper": paperWings,
 };
 
 export const WEAR_IDS: readonly string[] = Object.keys(PIECES);
@@ -294,10 +450,11 @@ export function wearPiece(id: string | null | undefined, material: THREE.Materia
   if (!piece) return null;
   const [px, py, pz] = piece.pivot;
   const solid = new Part(px, py, pz, 0.006);
+  const flat = new Part(px, py, pz, 0);
   const lamp = new Part(px, py, pz, 0);
-  piece.build(solid, lamp);
-  const parts = [solid.geometry(), lamp.geometry()];
-  const dull = parts[0].getAttribute("position").count;
+  piece.build(solid, lamp, flat);
+  const parts = [solid.geometry(), flat.geometry(), lamp.geometry()];
+  const dull = parts[0].getAttribute("position").count + parts[1].getAttribute("position").count;
   const geometry = joinGeometry(parts);
   const count = geometry.getAttribute("position").count;
   const glow = new Float32Array(count).fill(1, dull);
@@ -332,15 +489,27 @@ export function wearPiece(id: string | null | undefined, material: THREE.Materia
   };
 }
 
+/** A glider or a trail as one mesh, for the shop. */
+function flightMesh(id: string, material: THREE.Material): THREE.Mesh | null {
+  const part = new Part(0, 0, 0, 0);
+  if (GLIDER_IDS.includes(id)) buildSails(part, id);
+  else if (TRAIL_IDS.includes(id)) buildTrailSample(part, id);
+  else return null;
+  const mesh = new THREE.Mesh(part.geometry(), material);
+  // These carry no lamp of their own.
+  mesh.geometry.setAttribute("glow", new THREE.BufferAttribute(new Float32Array(mesh.geometry.getAttribute("position").count), 1));
+  mesh.name = id;
+  return mesh;
+}
+
 /** One piece on its own, centred on the origin, for a picture in the shop. The caller disposes it. */
 export function wearModel(id: string): THREE.Mesh | null {
   const material = wearMaterial();
-  const piece = wearPiece(id, material);
-  if (!piece) {
+  const mesh = wearPiece(id, material)?.mesh ?? flightMesh(id, material);
+  if (!mesh) {
     material.dispose();
     return null;
   }
-  const { mesh } = piece;
   mesh.geometry.computeBoundingBox();
   const centre = mesh.geometry.boundingBox!.getCenter(new THREE.Vector3());
   mesh.position.copy(centre).negate();

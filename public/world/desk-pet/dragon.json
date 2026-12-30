@@ -1,0 +1,10 @@
+{
+  "cell": 192,
+  "columns": 6,
+  "clips": {
+    "sleep": { "from": 0, "count": 8, "fps": 2, "loop": true },
+    "wake": { "from": 8, "count": 6, "fps": 6, "loop": false },
+    "idle": { "from": 14, "count": 8, "fps": 4, "loop": true },
+    "hop": { "from": 22, "count": 8, "fps": 12, "loop": false }
+  }
+}

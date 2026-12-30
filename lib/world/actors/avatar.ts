@@ -298,6 +298,13 @@ export function createAvatar(initial: AvatarLook): AvatarActor {
     piece.mesh.removeFromParent();
   };
   const setWear = (wear: Wear): void => {
+    const sail = wear?.glider ?? null;
+    if (sail !== sails) {
+      sails = sail;
+      glider.dispose();
+      glider = createGlider(material, sails);
+      hang();
+    }
     for (const slot of ["head", "neck", "back"] as const) {
       const id = wear?.[slot] ?? null;
       const old = worn.get(slot);
@@ -327,9 +334,13 @@ export function createAvatar(initial: AvatarLook): AvatarActor {
     }
   };
 
-  const glider = createGlider(material);
-  glider.object.position.set(0, 1.71 - HIP, -0.3);
-  torso.add(glider.object);
+  let sails: string | null = null;
+  let glider = createGlider(material);
+  const hang = (): void => {
+    glider.object.position.set(0, 1.71 - HIP, -0.3);
+    torso.add(glider.object);
+  };
+  hang();
 
   const random = seeded(7);
   const move = new Spring();

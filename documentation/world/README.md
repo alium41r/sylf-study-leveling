@@ -54,7 +54,7 @@ Two rules keep the rest of the site light. Nothing under `app/world` may statica
 
 ## The story
 
-*The Unwritten Book*, told by Sylvie at the golden tree: an opening, then seven chapters at levels 1, 3, 6, 10, 15, 20 and 25, then a page for each new rank. The text, tasks and rewards are in `lib/world/story/`; scenes play through `lib/world/engine/story.ts`; `engine/chapter.ts` decides how lit the world is. The Book (`J`) replaces the old journal. Which scenes were already told is remembered per device.
+*The Unwritten Book*, told by Sylvie at the golden tree: an opening, then seven chapters at levels 1, 3, 6, 10, 15, 20 and 25, then a page for each new rank. The text, tasks and rewards are in `lib/world/story/`; scenes play through `lib/world/engine/story.ts`; `engine/chapter.ts` decides how lit the world is. Chapter 5 drains the light and colour from everywhere but the Library, where its hours are studied. The Book (`J`) replaces the old journal. Which scenes were already told is remembered per device.
 
 ## The pet
 

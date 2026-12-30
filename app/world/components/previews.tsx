@@ -1,5 +1,9 @@
 "use client";
 
+import { useMemo, type CSSProperties } from "react";
+import { useOptionalAloft } from "@/app/components/aloft/AloftProvider";
+import { compileTheme, THEME_PRESETS } from "@/lib/aloft";
+import { MARKET_THEMES } from "@/lib/aloft/market-themes";
 import { BLOCKS } from "@/lib/world/blocks";
 import { BLOCK_SETS } from "@/lib/world/market/catalog";
 import styles from "../story.module.css";
@@ -35,39 +39,31 @@ export function BlockSetArt({ sku }: { sku: string }) {
   );
 }
 
-interface Palette { page: string; card: string; ink: string; soft: string; accent: string; edge: string; radius: number }
-const PALETTES: Record<string, Palette> = {
-  "theme:lantern-night": { page: "#0f1630", card: "#1b2547", ink: "#f3e9d2", soft: "#7c86ab", accent: "#f0b45a", edge: "#2c3862", radius: 6 },
-  "theme:golden-tree": { page: "#e9cf94", card: "#fff3d6", ink: "#4a3020", soft: "#a98a5c", accent: "#b07c1f", edge: "#c9a869", radius: 4 },
-  "theme:moon-garden": { page: "#d9d0ee", card: "#fbf8ff", ink: "#3b3160", soft: "#9d93bd", accent: "#d77fa8", edge: "#c3b6e2", radius: 8 },
-  "unlock:liquid": { page: "url(#glass)", card: "rgba(255,255,255,0.42)", ink: "#132542", soft: "rgba(19,37,66,0.45)", accent: "#ffffff", edge: "rgba(255,255,255,0.85)", radius: 11 },
-  "unlock:arcane": { page: "#15101f", card: "#241a36", ink: "#eadfbd", soft: "#7d6f94", accent: "#c9a227", edge: "#c9a227", radius: 2 },
-};
-
-/** A theme, as a small Sylf screen in its colours. */
+/** A theme, as a small Sylf screen dressed in it: its own colours for the mode in use, its own lettering and corners. */
 export function ThemeArt({ sku }: { sku: string }) {
   if (sku === "unlock:skybreak") return <SkybreakArt />;
-  const p = PALETTES[sku];
-  if (!p) return null;
+  return <ThemeScreen sku={sku} />;
+}
+
+function ThemeScreen({ sku }: { sku: string }) {
+  const mode = useOptionalAloft()?.mode ?? (typeof document !== "undefined" && document.documentElement.dataset.mode === "dark" ? "dark" : "light");
+  const axes = MARKET_THEMES.find((theme) => theme.sku === sku)?.axes ?? (sku === "unlock:liquid" ? THEME_PRESETS.liquid.axes : sku === "unlock:arcane" ? THEME_PRESETS.arcane.axes : null);
+  const theme = useMemo(() => (axes ? compileTheme(axes, { mode }) : null), [axes, mode]);
+  if (!theme) return null;
   return (
-    <svg viewBox="0 0 100 70" width="100%" height="100%" aria-hidden="true">
-      <defs>
-        <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#8fc0dd" />
-          <stop offset="1" stopColor="#c7a6e2" />
-        </linearGradient>
-      </defs>
-      <rect width="100" height="70" rx={p.radius} fill={p.page} />
-      <rect x="6" y="7" width="20" height="56" rx={p.radius / 2} fill={p.card} />
-      {[13, 21, 29, 37].map((y, i) => <rect key={y} x="10" y={y} width="12" height="3" rx="1" fill={i ? p.soft : p.accent} />)}
-      <rect x="31" y="7" width="63" height="56" rx={p.radius / 2} fill={p.card} stroke={p.edge} strokeWidth="0.8" />
-      <rect x="37" y="13" width="24" height="4" rx="1" fill={p.ink} />
-      <circle cx="49" cy="39" r="13" fill="none" stroke={p.soft} strokeWidth="3" opacity="0.5" />
-      <path d="M49 26 a13 13 0 1 1 -12.4 17" fill="none" stroke={p.accent} strokeWidth="3" strokeLinecap="round" />
-      <rect x="44" y="37.5" width="10" height="3" rx="1" fill={p.ink} />
-      {[29, 37, 45].map((y) => <rect key={y} x="69" y={y} width="19" height="3" rx="1" fill={p.soft} />)}
-      <rect x="69" y="52" width="19" height="6" rx={p.radius / 2} fill={p.accent} />
-    </svg>
+    <span className={styles.themeArt} style={theme.vars as CSSProperties} data-glass={theme.glass ? "" : undefined} aria-hidden="true">
+      <span className={styles.themeSide}>
+        <i data-on="" />
+        <i />
+        <i />
+        <i />
+      </span>
+      <span className={styles.themeCard}>
+        <b>Focus</b>
+        <span className={styles.themeClock}>25:00</span>
+        <span className={styles.themeButton}>Start</span>
+      </span>
+    </span>
   );
 }
 

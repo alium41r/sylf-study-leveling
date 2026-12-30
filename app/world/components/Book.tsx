@@ -10,7 +10,7 @@ import { CHAPTERS, FIRST_PAGE, LETTER_LIMIT, PROMISE_LIMIT, RANK_PAGES } from "@
 import { fill } from "@/lib/world/story/progress";
 import { SIDE_QUESTS } from "@/lib/world/story/sidequests";
 import { useWorld } from "../useWorld";
-import { Art } from "./Art";
+import { Art, Pixel } from "./Art";
 import { Sheet } from "./kit";
 import { chapterTasks, share, tasksWith, useAction, type Words } from "./story";
 import styles from "../story.module.css";
@@ -142,7 +142,11 @@ function Written({ at, words }: { at: number; words: Words }) {
   const chapter = CHAPTERS[at - 1];
   return (
     <>
-      <Heading eyebrow={`Chapter ${chapter.number}`} title={chapter.title} />
+      {/* A written page keeps its picture beside the title, where it is seen. */}
+      <div className={styles.crest}>
+        <Heading eyebrow={`Chapter ${chapter.number}`} title={chapter.title} />
+        <Vignette chapter={chapter.number} done />
+      </div>
       <Prose paragraphs={chapter.page} words={words} />
       <Keepsake {...chapter.keepsake} />
     </>
@@ -263,7 +267,17 @@ function Current({ engine, progress, words, onClose, onPaid }: {
         </Button>
       ) : null}
       {action.errorFor("finish") ? <p className={styles.error} role="alert">{action.errorFor("finish")}</p> : null}
+      <Vignette chapter={chapter.number} />
     </>
+  );
+}
+
+/** The chapter's picture at the foot of its page: a sketch until the chapter is written, then in colour. */
+function Vignette({ chapter, done }: { chapter: number; done?: boolean }) {
+  return (
+    <span className={styles.vignette} data-done={done || undefined}>
+      <Pixel name={`page-${chapter}`} />
+    </span>
   );
 }
 

@@ -11,6 +11,7 @@ import type { Job } from "@/lib/world/story/types";
 import { useWorld } from "../useWorld";
 import { Art, cottageNeeds, Pixel } from "./Art";
 import { Candle, goodsChanged } from "./Candle";
+import { Fitting } from "./Fitting";
 import { PREVIEWS } from "./previews";
 import { Sheet } from "./kit";
 import { count, itemName, paidLines, tasksWith, useAction, type Words } from "./story";
@@ -172,7 +173,8 @@ function Goods({ engine, item, progress, playerName, onPaid }: { engine: WorldEn
 
   return (
     <>
-      <span className={styles.preview}>{PREVIEWS[item.sku] ?? <Art sku={item.sku} />}</span>
+      {PREVIEWS[item.sku] || !["clothes", "flight", "pet"].includes(item.group) ? <span className={styles.preview}>{PREVIEWS[item.sku] ?? <Art sku={item.sku} />}</span>
+        : <span className={styles.preview} data-fitting=""><Fitting engine={engine} sku={item.sku} /></span>}
       <h3>{item.name}</h3>
       <p>{item.about}</p>
       {item.where ? <p className={styles.where}><b>Where you use it</b>{item.where}</p> : null}

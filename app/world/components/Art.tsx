@@ -19,7 +19,7 @@ import { BlockSetArt, ThemeArt } from "./previews";
 
 const INK: Record<string, string> = {
   k: "#3a3040", w: "#f6f1e4", c: "#e9dfc4", r: "#c4483a", o: "#e19f45", y: "#efb23f", g: "#5d8a5c", l: "#93b04a",
-  u: "#4a6fb0", n: "#2b3068", p: "#8b769f", b: "#9a6a42", d: "#624334", s: "#8d8a92", t: "#6fd8ff", i: "#1c2048",
+  u: "#4a6fb0", n: "#2b3068", p: "#8b769f", b: "#9a6a42", d: "#624334", s: "#8d8a92", t: "#6fd8ff", i: "#1c2048", h: "#ead7c4", q: "#d99a4a", f: "#23203c", v: "#8a6fae",
 };
 
 const PIXELS: Record<string, readonly string[]> = {
@@ -46,19 +46,26 @@ const PIXELS: Record<string, readonly string[]> = {
   "wear:trail-stars": ["..y.......", ".yyy......", "..y....w..", "......www.", ".......w..", "...y......", "..yyy...y.", "...y...yyy", "........y.", ".........."],
   "tool:mirror": ["..bbbbbb..", ".bttttttb.", ".btwttttb.", ".bwtttttb.", ".bttttwtb.", ".btttwttb.", ".bttttttb.", "..bbbbbb..", "....bb....", "...bbbb..."],
   "tool:roller": ["..........", ".oooooooo.", ".oooooooos", ".oooooooos", ".........s", "....ssssss", "....s.....", "....d.....", "....d.....", "....d....."],
-  "good:candle": ["....o.....", "....oy....", "...oyyo...", "....yy....", "....k.....", "...wwww...", "...wcww...", "...wwww...", "..bbbbbb..", "...bbbb..."],
+  "good:candle": ["....o.....", "....oo....", "...ooo....", "...oyoo...", "..ooyyoo..", "..oywwyo..", "..oywwyo..", "...oyyo...", "....kk....", "...cccc...", "...cwcc...", "...cccc...", ".bbbbbbbb.", "..bbbbbb.."],
   "good:streak-shield": ["..........", ".uuuuuuuu.", ".uttttttu.", ".utwwtttu.", ".utwttttu.", ".uttttttu.", "..uttttu..", "...uttu...", "....uu....", ".........."],
   "good:warm-tea": ["...s..s...", "....s..s..", "...s..s...", "..........", ".wwwwwww..", ".wooooowww", ".wwwwwww.w", ".wwwwwwwww", "..wwwww...", "ssssssssss"],
   "good:day-off": ["..k....k..", ".rrrrrrrr.", ".rrrrrrrr.", ".wwwwwwww.", ".wwwwwwgw.", ".wwwwwggw.", ".wgwwggww.", ".wggggwww.", ".wwggwwww.", ".wwwwwwww."],
   "good:camera": ["..........", "...kkk....", ".kkkkkkkk.", ".kssssssk.", ".ksskkssy.", ".kskttksk.", ".kskttksk.", ".ksskkssk.", ".kkkkkkkk.", ".........."],
-  "good:sounds": ["..........", "....kkkkk.", "....k...k.", "....k...k.", "....k...k.", "....k...k.", ".kkkk.kkk.", "kkkkkkkkk.", ".kk...kk..", ".........."],
+  "good:sounds": ["..........", "....ooooo.", "....oyyyo.", "....o...o.", "....o...o.", "....o...o.", ".oooo.ooo.", "ooyooooyo.", ".oo...oo..", ".........."],
   "good:desk-pet": ["..........", "......w...", ".....www..", "..........", "..gg......", ".gggg.gg..", "gkgggggggg", "ggggggggll", ".gg..gg...", "bbbbbbbbbb"],
   "pet:scarf-pet": ["..........", "..gggggg..", ".gg....gg.", ".g......g.", ".gg....gg.", "..gggggg..", "......gg..", "......gc..", "......gg..", "......c.c."],
   "pet:bell": ["....kk....", "...k..k...", "....yy....", "...yyyy...", "..ywyyyy..", "..ywyyyy..", "..yyyyyy..", ".yyyyyyyy.", ".oooooooo.", "....kk...."],
   "pet:ribbon-pet": ["..........", ".rr....rr.", ".rrr..rrr.", ".rrrrrrrr.", ".rrrddrrr.", ".rr.dd.rr.", "....rr....", "...r..r...", "..rr..rr..", ".........."],
   study: ["..........", ".rrrrrrr..", ".rwwwwwr..", ".rwkkkwr..", ".rwwwwwryy", ".rwkkkwyww", ".rwwwwwywk", ".rrrrrrywk", ".cccccc.yy", ".........."],
+  "page-1": ["..........................", "............kk............", "...........k..k...........", "..........dddddd..........", "..........dyyyyd..........", "..........dywwyd..........", "..........dywwyd..........", "..........dyyyyd..........", "..........dddddd..........", "............dd............", "......g.....dd......g.....", ".gggggggggggggggggggggggg."],
+  "page-2": ["..........................", ".............rr...........", "...........rrrrrr.........", ".........rrrrrrrrrr.......", ".......rrrrrrrrrrrrrr.....", "........cccccccccccc......", "..gg....cyyccbbccyyc......", ".gggg...cyyccbbccyyc......", ".gggg...ccccbbbbcccc......", "..dd....ccccbbbbcccc......", "..dd....ccccbbbbcccc......", ".gggggggggggggggggggggggg."],
+  "page-3": ["..........................", "..........................", ".....yyyy.................", "....y....y................", "....y....y................", "....y....yyyyyyyyyyyy.....", "....y....y......y..y......", ".....yyyy.......y..y......", "..........................", ".....rrrrrrrrrrrrrrrr.....", ".....rwwwwwwwwwwwwwwr.....", ".....rrrrrrrrrrrrrrrr....."],
+  "page-4": ["....................y.....", "..........................", ".....kk...................", "....dddd..........w.......", "....dyyd..................", "....dyyd.......ww.........", "....dddd..................", ".ggggggggg................", "..bbbbbbb.........gggggg..", "...ddddd...........bbbb...", ".....d..............dd....", ".........................."],
+  "page-5": ["..........................", ".......s...s..............", "........s..s.....s........", ".....s...sss....s.........", "......ss..dd..ss..........", "........ssddss............", "...........dd.....s.......", "........s..ddd..ss........", ".........ssddss...........", "...........dd.............", "..........dddd............", ".gsgggsggddddddggsgggsggg."],
+  "page-6": ["........yyyyyyyy..........", "......yy...ww...yy........", "........yyyyyyyy..........", "...........hh.............", ".........hqffqh...........", ".......hqffffffqh.........", "......hqftfffftfqh........", "......hqtwtfftwtqh........", "......hqqqqqqqqqqh........", ".......vhhhyyhhhv.........", "......vvhhhffhhhvv........", ".........hhffhh..........."],
+  "page-7": ["..........................", "..........................", "..........................", ".....cccccccc.cccccccc....", "....cwwwwwwwcrcwwwwwwwc...", "....cwkkkkwwcrcwkkkkwwc...", "....cwwwwwwwcrcwwwwwwwc...", "....cwkkkwwwcrcwwwwwwwc...", "....cwwwwwwwcrcwwwwwwwc...", "....cccccccccrccccccccc...", ".....dddddddddddddddd.....", ".........................."],
   sylph: ["...yyyy...", ".yywwwwyy.", ".ywyyyyoy.", "ywyywwyyoy", "ywywyyyyoy", "ywyywwyyoy", "ywyyyywyoy", ".ywywwyoy.", ".yyooooyy.", "...yyyy..."],
-  sylvie: ["....nnnn....", "..nnnnnnnn..", ".nnnnynnnnn.", ".nnnyyynnnn.", "nnnnnynnnnnn", "nnpiiiiiipnn", "npiiiiiiiipn", "npiitiiitipn", "npiiiiiiiipn", "nnpiiiiiipnn", ".nnppppppnn.", "nnnnwwwwnnnn"],
+  "sylvie": ["....yyyyyyyy....", "..yy...ww...yy..", "....yyyyyyyy....", ".......hh.......", "......hqqh......", ".....hqffqh.....", "....hqffffqh....", "...hqffffffqh...", "..hqftfffftfqh..", "..hqtwtfftwtqh..", "..hqftfffftfqh..", "..hqffffffffqh..", "..hqqqqqqqqqqh..", "...vhhhyyhhhv...", "..vvhhhffhhhvv..", "..vv.hhffhh.vv.."],
   "lamp-wick": ["....o.....", "....oy....", "...oyy....", "...oyyo...", "....yo....", "....k.....", "....k.....", "..bbbbb...", "..bdddb...", "..bbbbb..."],
   "door-key": ["..yyy.....", ".y...y....", ".y...y....", ".y...y....", "..yyy.....", "...y......", "...y......", "...yyy....", "...y......", "...yy....."],
   "library-card": ["..........", "cccccccccc", "cwwwwwwwwc", "cwkkkkwwwc", "cwwwwwwwwc", "cwkkkwwrwc", "cwwwwwrrrc", "cwkkwwwrwc", "cccccccccc", ".........."],
@@ -73,11 +80,32 @@ const PIXELS: Record<string, readonly string[]> = {
   "second-lamp": ["....kk....", "...k..k...", "..dddddd..", "..dtwwtd..", "..dwwwwd..", "..dwwwwd..", "..dtwwtd..", "..dddddd..", "..........", ".........."],
 };
 
+/** Pictures that stand on their own ground, so need no edge. */
+const BARE = /^(sylph|page-)/;
+/** A mid tone that shows on a light ground and on a dark one. */
+const EDGE = "#877c96";
+/** How wide that edge is, in the drawing's own pixels. */
+const LINE = 0.34;
+
 export const Pixel = memo(function Pixel({ name, size }: { name: string; size?: number }) {
   const rows = PIXELS[name] ?? PIXELS.study;
   const wide = Math.max(...rows.map((row) => row.length));
+  const inked = (x: number, y: number) => !!INK[rows[y]?.[x] ?? ""];
+  // A thin edge along every side of the drawing that meets nothing.
+  const edge: [x: number, y: number, width: number, height: number][] = [];
+  if (!BARE.test(name)) {
+    rows.forEach((row, y) => [...row].forEach((_, x) => {
+      if (!inked(x, y)) return;
+      if (!inked(x - 1, y)) edge.push([x - LINE, y - LINE, LINE, 1 + LINE * 2]);
+      if (!inked(x + 1, y)) edge.push([x + 1, y - LINE, LINE, 1 + LINE * 2]);
+      if (!inked(x, y - 1)) edge.push([x, y - LINE, 1, LINE]);
+      if (!inked(x, y + 1)) edge.push([x, y + 1, 1, LINE]);
+    }));
+  }
+  const pad = edge.length ? LINE : 0;
   return (
-    <svg viewBox={`0 0 ${wide} ${rows.length}`} width={size ?? "100%"} height={size ?? "100%"} shapeRendering="crispEdges" aria-hidden="true">
+    <svg viewBox={`${-pad} ${-pad} ${wide + pad * 2} ${rows.length + pad * 2}`} width={size ?? "100%"} height={size ?? "100%"} shapeRendering="crispEdges" aria-hidden="true">
+      {edge.map(([x, y, width, height]) => <rect key={`e${x} ${y} ${width}`} x={x} y={y} width={width} height={height} fill={EDGE} />)}
       {rows.flatMap((row, y) => [...row].map((ink, x) => (INK[ink] ? <rect key={`${x}-${y}`} x={x} y={y} width="1.02" height="1.02" fill={INK[ink]} /> : null)))}
     </svg>
   );

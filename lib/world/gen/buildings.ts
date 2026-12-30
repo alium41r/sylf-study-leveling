@@ -380,6 +380,8 @@ export function cottage(): Model {
   s.phase("Finishing");
   stonework(s, 2, 0, 9, 5, 9, 16);
   stonework(s, 3, 10, 10, 5, 28, 14);
+  // One thin crack down the face towards the porch. The story talks about it.
+  [3, 3, 4, 4, 5, 4, 4, 3, 4, 4].forEach((x, n) => s.set(x, 22 - n, 14, B.slate));
   s.box(2, 29, 9, 6, 29, 15, B.stone);
   s.box(3, 30, 10, 5, 31, 14, B.cobble);
   s.box(4, 30, 11, 4, 31, 13, AIR);

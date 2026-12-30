@@ -6,6 +6,7 @@ import { hash2 } from "../voxel/noise";
 import { ECHOES } from "./echoes";
 import { PLAZA_RADIUS, type Point } from "./dawnreach-layout";
 import { groundAt } from "./dawnreach-structures";
+import { FAR_LAMP, STORY_BOOK, STORY_LAMP, STORY_SYLVIE } from "./story-spots";
 import { surfaceAt } from "./terrain";
 
 type Spot = readonly [kind: PropKind, x: number, z: number, rot?: Rot];
@@ -98,6 +99,9 @@ export function dressProps(grids: readonly VoxelGrid[]): PropPlacement[] {
   for (const [kind, x, z, rot = 0] of SPOTS) add(kind, x, z, rot);
   props[0].scale = 1.25;
   for (const [x, z] of Object.values(ECHO_SPOTS)) add("echo-stone", x, z, 0);
+  // Both face east, to where Sylvie does not stand.
+  add("story-lamp", STORY_LAMP.x, STORY_LAMP.z, 0);
+  add("story-book", STORY_BOOK.x, STORY_BOOK.z, 0);
   const fixed = props.slice();
 
   /** Plants sit on open grass, away from edges, the plaza and everything placed by hand. */
@@ -110,6 +114,7 @@ export function dressProps(grids: readonly VoxelGrid[]): PropPlacement[] {
     const block = terrain.data[indexOf(terrain, ix, Math.round((top - terrain.origin.y) / terrain.cell) - 1, iz)];
     if (block !== B.grass && block !== B.grassLight) return false;
     if (groundAt(grids, x, z) !== top) return false;
+    if ([STORY_LAMP, STORY_BOOK, STORY_SYLVIE].some((p) => Math.hypot(p.x - x, p.z - z) < 1.6)) return false;
     return fixed.every((p) => Math.hypot(p.x - x, p.z - z) > 1.4);
   };
 
@@ -150,6 +155,8 @@ export function interactables(grids: readonly VoxelGrid[]): Interactable[] {
   const waiting = "An island for a friend will anchor here one day.";
   add("dawn-dock-north", "dock", -14, -37.5, 2.2, "Read the gate sign", "North dock", waiting);
   add("dawn-dock-east", "dock", 41.5, -1, 2.2, "Read the gate sign", "East dock", waiting);
+  add("story-book", "book", STORY_BOOK.x, STORY_BOOK.z, 1.4, "Look at the book");
+  list.push({ id: "far-lamp", kind: "lamp", ...FAR_LAMP, radius: 2, prompt: "Look at the lamp" });
   add("dawn-shrine", "shrine", 13, -22, 2.5, "Look at the shrine", "The small shrine", "Someone sweeps the step here. There is no rule about what to leave, and nothing to ask for.");
   add("dawn-bench-south", "bench", 2, 29.5, 1.6, "Sit for a while");
   add("dawn-bench-pool", "bench", 16.5, -5, 1.6, "Sit by the water");

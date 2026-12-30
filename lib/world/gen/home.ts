@@ -3,6 +3,7 @@ import { B } from "../blocks";
 import { HOME, type IslandBuild } from "../contracts";
 import { createGrid, fillBox, cellOf } from "../voxel/grid";
 import { echoAt } from "./echoes";
+import { LOCKER } from "./story-spots";
 import { blob, dressing, paintPath, rectShape, scatter, sculptIsland, surfaceAt, terrace, union } from "./terrain";
 
 export function buildHome(): IslandBuild {
@@ -33,6 +34,7 @@ export function buildHome(): IslandBuild {
   dress.add("flowers", -89, 6);
   dress.add("flowers", -94, 3);
   dress.add("arrival-anchor", -62, 0, 1);
+  dress.add("locker-chest", LOCKER.x, LOCKER.z, 0, LOCKER.y);
   // Tufts gather near the rim and leave the middle free to build on.
   const rim = (x: number, z: number) => outline(x, z) > 0.8 && outline(x, z) < 4 && x < -68;
   scatter(48, { x0: -101, z0: -16, x1: -68, z1: 16 }, 26, 2.2, rim).forEach((p, n) => dress.add("grass-tuft", p.x, p.z, (n % 4) as 0 | 1 | 2 | 3));
@@ -44,7 +46,7 @@ export function buildHome(): IslandBuild {
     props: [...dress.props, echo.prop],
     water: [],
     columns: [],
-    interactables: [{ id: "home-anchor", kind: "anchor", x: -62, y: 0, z: 0, radius: 2, prompt: "Arrival stone", title: "Your island", text: "This stone is where you arrive. The ground around it stays as it is, so there is always a safe place to land." }, echo.interactable],
+    interactables: [{ id: "home-anchor", kind: "anchor", x: -62, y: 0, z: 0, radius: 2, prompt: "Arrival stone", title: "Your island", text: "This stone is where you arrive. The ground around it stays as it is, so there is always a safe place to land." }, echo.interactable, { id: "locker", kind: "locker", ...LOCKER, radius: 1.4, prompt: "Open your locker" }],
     arrival: { x: -62, y: 0, z: 0, yaw: Math.PI / 2 },
   };
 }

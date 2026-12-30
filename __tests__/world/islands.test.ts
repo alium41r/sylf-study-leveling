@@ -6,6 +6,8 @@ import { buildDawnreach } from "@/lib/world/gen/dawnreach";
 import { buildHome } from "@/lib/world/gen/home";
 import { buildLibrary } from "@/lib/world/gen/library";
 import { buildMarket } from "@/lib/world/gen/market";
+import { FAR_ISLET, FAR_LAMP, FAR_WIND, LOCKER, STORY_BOOK, STORY_LAMP, STORY_SYLVIE } from "@/lib/world/gen/story-spots";
+import { createController } from "@/lib/world/play/controller";
 import { surfaceAt } from "@/lib/world/gen/terrain";
 import { PROP_DEFS } from "@/lib/world/props";
 import { groundBelow, isClear, moveBody, type Solids } from "@/lib/world/voxel/physics";
@@ -245,5 +247,84 @@ describe("layout", () => {
       expect(words, echo.id).toBeGreaterThanOrEqual(40);
       expect(words, echo.id).toBeLessThanOrEqual(70);
     }
+  });
+});
+
+describe("the places the story needs", () => {
+  const hub = buildDawnreach();
+  const solids = solidsOf(hub);
+  const spot = (id: string) => [hub, islands.home, islands.market].flatMap((i) => i.interactables).find((item) => item.id === id);
+
+  /** Holds a heading from a standing start, jumping and then opening the glider, and says where the traveller ends up. */
+  function fly(from: { x: number; y: number; z: number }, to: { x: number; z: number }) {
+    const cameraYaw = Math.atan2(from.x - to.x, from.z - to.z);
+    const controller = createController(solids, { ...from, yaw: cameraYaw });
+    const env = { water: [], columns: hub.columns, arrival: hub.arrival, reducedMotion: false };
+    const idle = { moveX: 0, moveY: 0, run: false, jumpPressed: false, jumpHeld: false, cameraYaw };
+    for (let frame = 0; frame < 30; frame++) controller.update(1 / 60, idle, env);
+    for (let frame = 0; frame < 1200; frame++) {
+      // Run off, jump, and open the glider at the top of the jump. Steering stops over the target.
+      const over = Math.hypot(controller.position.x - to.x, controller.position.z - to.z) < 2;
+      controller.update(1 / 60, { ...idle, moveY: over ? 0 : 1, run: true, jumpPressed: frame === 0 || frame === 30, jumpHeld: frame < 45 }, env);
+      if (controller.fell || (frame > 60 && controller.grounded)) break;
+    }
+    return { ...controller.position, grounded: controller.grounded, fell: controller.fell };
+  }
+  const onIslet = (p: { x: number; y: number; z: number; grounded: boolean }) =>
+    p.grounded && Math.hypot(p.x - FAR_ISLET.x, p.z - FAR_ISLET.z) < FAR_ISLET.radius + 1 && Math.abs(p.y - FAR_ISLET.y) < 0.6;
+
+  it("leaves the story's spots under the golden tree open, with room for Sylvie", () => {
+    for (const [kind, p] of [["story-lamp", STORY_LAMP], ["story-book", STORY_BOOK]] as const) {
+      expect(surfaceAt(hub.grids[0], p.x, p.z), kind).toBe(p.y);
+      expect(hub.props.find((prop) => prop.kind === kind), kind).toMatchObject(p);
+      // Nothing else crowds it.
+      for (const prop of hub.props) if (!["golden-tree", "story-lamp", "story-book"].includes(prop.kind)) expect(Math.hypot(prop.x - p.x, prop.z - p.z), `${kind} ${prop.id}`).toBeGreaterThan(1);
+    }
+    expect(surfaceAt(hub.grids[0], STORY_SYLVIE.x, STORY_SYLVIE.z)).toBe(STORY_SYLVIE.y);
+    expect(isClear(solids, STORY_SYLVIE.x, STORY_SYLVIE.y + 0.01, STORY_SYLVIE.z, 0.5, 1.9)).toBe(true);
+    expect(Math.hypot(STORY_SYLVIE.x - STORY_BOOK.x, STORY_SYLVIE.z - STORY_BOOK.z)).toBeLessThan(2);
+    expect(spot("story-book")).toMatchObject({ kind: "book", y: STORY_BOOK.y });
+  });
+
+  it("puts the locker by the arrival stone, on ground nobody may build over", () => {
+    const { anchor } = HOME;
+    expect(LOCKER.x >= anchor.x0 && LOCKER.x <= anchor.x1 && LOCKER.z >= anchor.z0 && LOCKER.z <= anchor.z1).toBe(true);
+    expect(islands.home.props.find((prop) => prop.kind === "locker-chest")).toMatchObject(LOCKER);
+    // Room to stand in front of the chest.
+    expect(isClear(solidsOf(islands.home), LOCKER.x, LOCKER.y + 0.01, LOCKER.z + 0.75, 0.3, 1.9)).toBe(true);
+    expect(spot("locker")?.kind).toBe("locker");
+    expect(spot("merchant")?.kind).toBe("merchant");
+    expect(spot("far-lamp")).toMatchObject({ kind: "lamp", x: FAR_LAMP.x, y: FAR_LAMP.y, z: FAR_LAMP.z });
+  });
+
+  it.each([["the sanctuary's south east corner", { x: 8, y: 6, z: -19 }], ["the sanctuary by the torii", { x: 4, y: 6, z: -18 }]] as const)("can be glided to from %s", (_, from) => {
+    expect(surfaceAt(hub.grids[0], from.x, from.z)).toBe(from.y);
+    const landed = fly(from, FAR_ISLET);
+    expect(onIslet(landed), JSON.stringify(landed)).toBe(true);
+  });
+
+  it("cannot be reached from anywhere at ground level", () => {
+    for (const [x, z] of [[41.5, -1], [36.5, -3], [36.5, 2], [30, -6], [30, -18], [26, -5], [0, 0]] as const) {
+      const y = surfaceAt(hub.grids[0], x, z);
+      if (y === null || y > 1) continue;
+      const end = fly({ x, y, z }, FAR_ISLET);
+      expect(onIslet(end), `${x}, ${z}: ${JSON.stringify(end)}`).toBe(false);
+    }
+  });
+
+  it("carries a traveller home again on rising air", () => {
+    const cameraYaw = -Math.PI / 2;
+    const controller = createController(solids, { x: FAR_WIND.x - 2.5, y: FAR_ISLET.y, z: FAR_WIND.z, yaw: cameraYaw });
+    const env = { water: [], columns: hub.columns, arrival: hub.arrival, reducedMotion: false };
+    const idle = { moveX: 0, moveY: 0, run: false, jumpPressed: false, jumpHeld: false, cameraYaw };
+    for (let frame = 0; frame < 45; frame++) controller.update(1 / 60, { ...idle, moveY: 1 }, env);
+    for (let frame = 0; frame < 600; frame++) controller.update(1 / 60, idle, env);
+    expect(controller.position.y).toBeGreaterThan(FAR_WIND.top - 1);
+    // Out of the column and straight back to the middle of the hub.
+    const back = Math.atan2(controller.position.x, controller.position.z);
+    for (let frame = 0; frame < 1500 && !(controller.grounded && frame > 60); frame++) controller.update(1 / 60, { ...idle, moveY: 1, cameraYaw: back }, env);
+    expect(controller.grounded).toBe(true);
+    expect(controller.position.x).toBeLessThan(42);
+    expect(controller.position.y).toBeGreaterThan(-1);
   });
 });

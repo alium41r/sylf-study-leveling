@@ -5,6 +5,8 @@ import { dressProps, interactables } from "./dawnreach-dressing";
 import { buildBridges, buildPlaza, buildStairs } from "./dawnreach-structures";
 import { buildTerrain } from "./dawnreach-terrain";
 import { placeModel, shrine } from "./buildings";
+import { farIslet } from "./far-islet";
+import { FAR_WIND } from "./story-spots";
 
 const WATER: readonly WaterBody[] = [
   { id: "dawn-pool", kind: "pool", x0: 12.5, z0: -16.5, x1: SPILL.x, z1: -7, y: POOL_WATER, bottom: -1.5 },
@@ -40,13 +42,13 @@ export function buildDawnreach(): IslandBuild {
   const terrain = buildTerrain();
   const plaza = buildPlaza(terrain);
   const house = placeModel("dawnreach-shrine", shrine(), 16, 5, -29.5, 0);
-  const grids = [terrain, plaza, buildStairs(), ...buildBridges(), house];
+  const grids = [terrain, plaza, buildStairs(), ...buildBridges(), house, farIslet()];
   return {
     id: "dawnreach",
     grids,
     props: dressProps(grids),
     water: WATER.map((body) => ({ ...body })),
-    columns: [],
+    columns: [{ id: "far-wind", x: FAR_WIND.x, z: FAR_WIND.z, radius: FAR_WIND.radius, bottom: FAR_WIND.y, top: FAR_WIND.top, to: "dawnreach" }],
     interactables: interactables(grids),
     arrival: { x: START[0], y: 0, z: START[1], yaw: 0 },
   };

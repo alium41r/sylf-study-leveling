@@ -49,6 +49,8 @@ export function buildMarket(): IslandBuild {
     dress.add("bench", x, z, rot);
     interactables.push({ id: `market-bench-${n}`, kind: "bench", x, y: GROUND, z, radius: 1.5, prompt: "Sit for a while" });
   }
+  // At the counter under the shop window.
+  interactables.push({ id: "merchant", kind: "merchant", ...at("counter"), radius: 1.8, prompt: "Talk to the merchant" });
   interactables.push({ id: "market-board", kind: "market-board", x: 27.5, y: GROUND, z: 55.6, radius: 2, prompt: "Read the notices", title: "Notice board", text: "A lost mitten. A call for apple crates. A drawing of a very round cat. In one corner someone has written: leave things a little better than you found them." });
   dress.add("signpost", 19.8, 53, 2);
   interactables.push({ id: "market-sign", kind: "sign", x: 19.8, y: GROUND, z: 53, radius: 1.8, prompt: "Read the sign", title: "Market Isle", text: "Come in, look around, take your time. The wind past the well will lift you back to Dawnreach." });

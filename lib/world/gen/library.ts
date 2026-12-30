@@ -44,6 +44,7 @@ export function buildLibrary(): IslandBuild {
   for (const item of furniture.props) {
     const p = spot(item);
     dress.add(item.kind, p.x, p.z, ((item.rot + 2) % 4) as Rot, p.y);
+    if (item.scale) dress.props[dress.props.length - 1].scale = item.scale;
   }
   for (const place of furniture.seats) {
     const p = spot(place);

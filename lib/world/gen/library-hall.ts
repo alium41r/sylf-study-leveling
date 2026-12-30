@@ -24,6 +24,9 @@ const LIP = 8, LIP_RISE = 5;
 /** Cells mirrored across the building's middle. */
 const flip = (x: number) => 2 * MID - 1 - x;
 
+/** The boards indoors: a quiet dark brown, with every third one only a shade warmer. */
+const board = (z: number) => (Math.floor(z / 4) % 3 ? B.darkwood : B.soilDark);
+
 type Face = "front" | "back" | "left" | "right";
 
 /** A block on one face of a rectangle, `out` cells proud of it. u runs along the face. */
@@ -64,7 +67,7 @@ function shell(s: Site): void {
   stonework(s, r.x0 - 1, 0, r.z1 + 2, r.x1 + 1, GROUND, DECK);
   s.phase("Floor");
   for (let z = r.z0 + 1; z <= DECK; z++)
-    for (let x = r.x0; x <= r.x1; x++) s.set(x, GROUND, z, Math.floor(z / 4) % 2 ? B.timber : B.plank);
+    for (let x = r.x0; x <= r.x1; x++) s.set(x, GROUND, z, z < r.z1 ? board(z) : Math.floor(z / 4) % 2 ? B.timber : B.plank);
 
   for (const [y0, y1, sill, h] of [[GROUND + 1, GALLERY - 1, 7, 8], [GALLERY, EAVES, 24, 6]] as const) {
     storey(s, r, "front", y0, y1, FRONT_POSTS, BAY_WINDOWS, sill, h);
@@ -78,9 +81,15 @@ function shell(s: Site): void {
 
   // The gallery floor along both wings and across the back.
   s.phase("Floor");
-  s.box(r.x0 + 1, GALLERY, r.z0 + 1, WEST, GALLERY, r.z1 - 1, B.plank);
-  s.box(EAST, GALLERY, r.z0 + 1, r.x1 - 1, GALLERY, r.z1 - 1, B.plank);
-  s.box(WEST + 1, GALLERY, r.z0 + 1, EAST - 1, GALLERY, 28, B.plank);
+  for (let z = r.z0 + 1; z < r.z1; z++) {
+    s.box(r.x0 + 1, GALLERY, z, WEST, GALLERY, z, board(z));
+    s.box(EAST, GALLERY, z, r.x1 - 1, GALLERY, z, board(z));
+    if (z <= 28) s.box(WEST + 1, GALLERY, z, EAST - 1, GALLERY, z, board(z));
+    // Warm planks underneath, so the dark boards do not make a dark ceiling.
+    s.box(r.x0 + 1, GALLERY - 1, z, WEST - 2, GALLERY - 1, z, B.plank);
+    s.box(EAST + 2, GALLERY - 1, z, r.x1 - 1, GALLERY - 1, z, B.plank);
+    if (z < 27) s.box(WEST - 1, GALLERY - 1, z, EAST + 1, GALLERY - 1, z, B.plank);
+  }
   s.phase("Frame");
   for (const x of [WEST - 1, EAST]) {
     for (let z = 27; z <= 91; z += 16) s.box(x, GROUND + 1, z, x + 1, SKIRT + RISE, z + 1, B.timber);
@@ -328,10 +337,11 @@ function hearth(s: Site): void {
   stonework(s, 66, FLOOR, 9, 85, LOFT - 2, 11);
   s.box(71, FLOOR, 9, 80, FLOOR + 5, 11, AIR);
   s.box(71, FLOOR, 9, 80, FLOOR + 5, 9, B.soilDark);
-  // Flames of uneven height behind two logs.
-  [1, 2, 3, 4, 3, 4, 2, 1].forEach((height, n) => s.box(72 + n, FLOOR, 9, 72 + n, FLOOR + height - 1, 9, height > 2 ? B.lantern : B.vermilion));
-  s.box(73, FLOOR, 10, 78, FLOOR, 10, B.darkwood);
-  s.box(74, FLOOR + 1, 10, 77, FLOOR + 1, 10, B.soilDark);
+  // Two ranks of flames, the tall ones behind, over crossed logs.
+  [2, 4, 5, 6, 5, 6, 4, 2].forEach((height, n) => s.box(72 + n, FLOOR, 9, 72 + n, FLOOR + height - 1, 9, height > 3 ? B.lantern : B.vermilion));
+  [1, 3, 2, 4, 4, 2, 3, 1].forEach((height, n) => s.box(72 + n, FLOOR, 10, 72 + n, FLOOR + height - 1, 10, height > 2 ? B.lantern : B.vermilion));
+  s.box(72, FLOOR, 11, 79, FLOOR, 11, B.darkwood);
+  for (const x of [73, 77]) s.box(x, FLOOR + 1, 11, x + 1, FLOOR + 1, 11, B.soilDark);
   s.phase("Finishing");
   s.box(65, FLOOR + 7, 9, 86, FLOOR + 7, 12, B.darkwood);
   // An open book carved over the mantel.
@@ -433,6 +443,10 @@ function inside(s: Site): void {
   for (let x = 100; x <= 112; x++)
     for (let y = FLOOR; y <= FLOOR + 2; y++) s.box(x, y, 109, x, y, 110, x % 3 === 0 ? B.darkwood : y === FLOOR + 1 && x % 3 === 2 ? B.gold : B.goldwood);
 
+  // A rug under each reading spot on the gallery.
+  carpet(s, 17, 74, 29, 92, GALLERY, B.tileDark, B.clothLilac);
+  carpet(s, 122, 89, 139, 100, GALLERY, B.tileDark, B.clothRose);
+
   // Window seats down the east gallery.
   for (const [n, z] of BAYS.entries()) {
     s.box(9, LOFT, z, 11, LOFT, z + 7, B.darkwood);
@@ -442,13 +456,21 @@ function inside(s: Site): void {
   carpet(s, 44, 9, 71, 21, LOFT, B.timber, B.sandstone);
   s.box(57, LOFT, 9, 58, LOFT, 21, B.goldwood);
 
-  for (const [x, y, z] of [[9, FLOOR, 9], [141, FLOOR, 9], [31, FLOOR, 107], [119, FLOOR, 107], [141, FLOOR, 36], [119, FLOOR, 36], [9, LOFT, 107], [141, LOFT, 107], [9, LOFT, 9], [141, LOFT, 9], [68, FLOOR, 107], [83, FLOOR, 107]] as const) plant(s, x, y, z);
+  for (const [x, y, z] of [[9, FLOOR, 9], [141, FLOOR, 9], [31, FLOOR, 107], [119, FLOOR, 107], [141, FLOOR, 36], [119, FLOOR, 36], [9, LOFT, 107], [141, LOFT, 107], [9, LOFT, 9], [141, LOFT, 9], [68, FLOOR, 107], [83, FLOOR, 107],
+    // By the posts, and three along each gallery.
+    [34, FLOOR, 25], [116, FLOOR, 25], [34, FLOOR, 92], [116, FLOOR, 92],
+    [9, LOFT, 40], [9, LOFT, 72], [30, LOFT, 94], [141, LOFT, 100], [141, LOFT, 88], [141, LOFT, 29]] as const) plant(s, x, y, z);
+  // Pots on the window sills down both long sides.
+  for (const [x, z] of [[9, 18], [9, 99], [141, 18], [141, 35], [141, 108]] as const) {
+    s.box(x, FLOOR + 2, z - 1, x + 1, FLOOR + 2, z + 2, B.timber);
+    plant(s, x, FLOOR + 3, z);
+  }
 }
 
 /* ── Inside: furniture and seats ───────────────────────────────────────── */
 
 /** Something to stand in the building. x, y and z are in cells; rot turns it as the building's front faces. */
-export interface Furnishing { kind: PropKind; x: number; y: number; z: number; rot: Rot }
+export interface Furnishing { kind: PropKind; x: number; y: number; z: number; rot: Rot; scale?: number }
 /** One person's place, in the same cells. `yaw` is the way they face, as an avatar counts it. */
 export interface LibrarySeat { id: string; title: string; study: boolean; x: number; y: number; z: number; yaw: number; pose?: "floor" }
 
@@ -520,7 +542,17 @@ export function libraryFurniture(): { props: Furnishing[]; seats: LibrarySeat[] 
   }
   for (const x of [58, 94]) put("floor-lamp", x, 21);
   // Warm pools where the gallery hangs low over the wings. Only the lamps nearest the walker are real lights.
-  for (const [x, z] of [[135.5, 59], [135.5, 91], [30, 66], [30, 92]] as const) put("floor-lamp", x, z);
+  for (const [x, z] of [[30, 66], [30, 92]] as const) put("floor-lamp", x, z);
+  // The fire's own light: a lamp shrunk until it is lost among the logs, so it lights from dusk as the lamps do.
+  props.push({ kind: "floor-lamp", x: 76, y: FLOOR, z: 10.5, rot: 0, scale: 0.12 });
+  // A reading spot on each long side of the gallery.
+  for (const [n, [x, z, rot]] of ([[20, 84, 1], [137, 94.5, 3]] as const).entries()) {
+    put("armchair", x, z, rot, LOFT);
+    seat(`gallery-${n + 1}`, "Gallery armchair", false, x, z, facing(rot), LOFT);
+    // A side table and lamp, leaving the way along the gallery open.
+    put("table-low", x, z + 4.5, 0, LOFT);
+    put("floor-lamp", x, z - 4.5, 0, LOFT);
+  }
   for (const [x, z] of [[14, 75], [133, 24]] as const) put("floor-lamp", x, z, 0, LOFT);
   // Window seats along the east gallery: the first three hold two.
   for (const [n, z] of BAYS.entries())

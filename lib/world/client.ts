@@ -167,7 +167,7 @@ export type ActionOutcome =
   | Failure;
 
 /** Everywhere else in Sylf that shows Sylph or level. */
-const SHOWS_BALANCE = ["/api/user/stats", "/api/dashboard/bootstrap", "dashboard_bootstrap:", "/api/shop", "shop:data:"];
+const SHOWS_BALANCE = ["/api/user/stats", "/api/dashboard/bootstrap", "dashboard_bootstrap:"];
 
 async function act(path: string, payload: unknown): Promise<ActionOutcome> {
   const answer = await request(path, "POST", payload);

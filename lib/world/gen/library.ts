@@ -34,7 +34,7 @@ export function buildLibrary(): IslandBuild {
       radius: 0.9,
       prompt: study ? "Sit down and study" : "Sit for a while",
       title,
-      ...(study ? { text: "Seats like this open your Sylf timer. Time on the timer is what counts." } : {}),
+      ...(study ? { text: "Sit down and your study timer opens over the desk. Time at a desk is what counts." } : {}),
       seat: { x, y, z, yaw, ...(pose ? { pose } : {}) },
     });
 
@@ -67,7 +67,7 @@ export function buildLibrary(): IslandBuild {
   }
   dress.add("cherry-large", -12, 70, 0);
   dress.add("cherry-small", -12, 96, 2);
-  dress.add("cherry-small", -57, 76, 1);
+  dress.add("cherry-small", -57, 75.5, 1);
   dress.add("tree-tall", -59, 92);
   dress.add("tree-round", -50, 106);
   dress.add("tree-tall", -22, 106);

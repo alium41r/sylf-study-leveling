@@ -121,7 +121,7 @@ export function GlobalSystemWrapper({ children }: { children: React.ReactNode })
               {user && !isPublicAuthRoute ? <AcousticsDynamicIsland /> : null}
               {user && !isPublicAuthRoute ? <SessionInviteToast /> : null}
               {user && !isPublicAuthRoute ? <SessionEndToast /> : null}
-              {user && !isPublicAuthRoute && !isFocusSurfaceRoute ? <MinimizedFocusRoomCard /> : null}
+              {user && !isPublicAuthRoute && !isFocusSurfaceRoute ? <MinimizedFocusRoomCard roomsOnly={pathname === "/world"} /> : null}
               {user && !isPublicAuthRoute ? <TopRightBar /> : null}
             </ProfileModalProvider>
           </SettingsProvider>

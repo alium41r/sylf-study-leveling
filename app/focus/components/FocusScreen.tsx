@@ -27,6 +27,7 @@ import { DeskPet } from "@/app/components/world/DeskPet";
 import { FocusBackgroundRenderer } from "./FocusBackgroundRenderer";
 import FocusBackgroundPicker from "./FocusBackgroundPicker";
 import { FocusTimerLayoutRouter } from "./FocusTimerLayoutRouter";
+import type { FocusTimerLayoutProps } from "./FocusTimerLayoutProps";
 import {
   FocusRoomShellContext,
   useFocusRoomShell,
@@ -103,6 +104,16 @@ function formatTime(seconds: number): string {
   return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
 }
 
+/** The end of a session as the host draws it. */
+function EndedSurface({ render, onLeave }: { render: NonNullable<FocusScreenProps["renderEnded"]>; onLeave: () => void }) {
+  return <>{render(onLeave)}</>;
+}
+
+/** The timer as the host draws it, or the Focus layout. */
+function TimerSurface({ render, ...props }: FocusTimerLayoutProps & { render?: FocusScreenProps["renderTimer"] }) {
+  return render ? <>{render(props)}</> : <FocusTimerLayoutRouter {...props} />;
+}
+
 /* ─── FocusContent ─────────────────────────────────────────── */
 
 function FocusContent({
@@ -111,6 +122,11 @@ function FocusContent({
   roomOverlay,
   onTimerEvent,
   endRedirect,
+  target,
+  renderTimer,
+  renderEnded,
+  onEnded,
+  pauseHandleRef,
   onReset,
   focusBg,
 }: FocusScreenProps & { onReset?: () => void; focusBg: SharedFocusBackgroundState }) {
@@ -178,9 +194,9 @@ function FocusContent({
     [soloPlacement]
   );
 
-  const subjectId = searchParams.get("subjectId");
-  const subjectName = searchParams.get("subjectName") || "Focus Session";
-  const questId = searchParams.get("questId");
+  const subjectId = target ? target.subjectId : searchParams.get("subjectId");
+  const subjectName = (target ? target.subjectName : searchParams.get("subjectName")) || "Focus Session";
+  const questId = target ? target.questId : searchParams.get("questId");
 
   const roomStoragePrefix = isRoomVariant ? `room_${roomShell.roomId ?? "active"}_` : "";
   const legacyCacheKey = `runningTimerState_${roomStoragePrefix}${subjectId || "general"}_${questId || "none"}`;
@@ -279,7 +295,8 @@ function FocusContent({
   useEffect(() => {
     leaveAfterEndRef.current = () => {
       notifyTimerEnd();
-      if (endRedirect === undefined) router.replace("/timer");
+      if (onEnded) onEnded();
+      else if (endRedirect === undefined) router.replace("/timer");
       else if (endRedirect === null) onReset?.();
       else router.replace(endRedirect);
     };
@@ -1352,6 +1369,41 @@ function FocusContent({
     if (await flushSessionProgress(false, false, requestedAction)) setEndError(null);
   };
 
+  // ─── Leaving the host (a desk in Sylf World): time away never counts ───
+  const isMirrorRef = useRef(isMirror);
+  const leavePauseRef = useRef<() => void>(() => {});
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    isMirrorRef.current = isMirror;
+    leavePauseRef.current = () => {
+      // A mirror tab leaves the tab that owns the clock alone.
+      if (endingRef.current || (isMirrorRef.current && !isPrimaryRef.current)) return;
+      advanceExpiredPhases();
+      if (snapRef.current.isPaused || snapRef.current.phase === "done") return;
+      snapRef.current = pauseSnapshot(snapRef.current, Date.now());
+      setIsPaused(true);
+      isPausedRef.current = true;
+      setPauseReason("manual");
+      syncStateFromSnapshot();
+      persistTimerState();
+      broadcastSnapshot();
+      // As on unload: a visit of under 15 seconds does not create a session row.
+      if (journalRef.current || sessionIdRef.current || deriveTimer(snapRef.current, Date.now()).focusSec >= 15) {
+        void flushSessionProgress(false, false, "PAUSE");
+      }
+    };
+  });
+  useEffect(() => {
+    if (!pauseHandleRef) return;
+    mountedRef.current = true;
+    pauseHandleRef.current = () => leavePauseRef.current();
+    return () => {
+      mountedRef.current = false;
+      // Deferred so a development-mode effect replay, which mounts again at once, does not pause.
+      queueMicrotask(() => { if (!mountedRef.current) leavePauseRef.current(); });
+    };
+  }, [pauseHandleRef]);
+
   const finishSession = (completeQuest: boolean) => {
     if (endingRef.current) return;
     advanceExpiredPhases(true);
@@ -1558,6 +1610,8 @@ function FocusContent({
     [roomShell, isRoomVariant, focusBg.isClassic]
   );
 
+  if (isEnding && renderEnded) return <EndedSurface render={renderEnded} onLeave={leaveAfterEnd} />;
+
   if (isEnding && simple) return (
     <div className="h-full min-h-[100dvh] flex flex-col items-center justify-center gap-3 px-6 bg-bg-void text-text-primary text-center" role="status">
       <h1 className="text-3xl font-bold">Saved ✓</h1>
@@ -1620,12 +1674,13 @@ function FocusContent({
           non-interactive dimmer above ALL focus UI: the whole screen
           (background, timer digits, controls, dock) drops to low
           luminance while every control stays clickable underneath. */}
-      {isDimActive && (
+      {isDimActive && !renderTimer && (
         <div aria-hidden="true" className="focus-dim-overlay" data-testid="focus-dim-overlay" />
       )}
       {/* ─── Category-Specific Presentational Layout Router ─── */}
       <FocusClockProvider store={clockStore}>
-        <FocusTimerLayoutRouter
+        <TimerSurface
+          render={renderTimer}
           formattedDisplayTime={formatTime(displayTime)}
           elapsedSeconds={initialClock.elapsedSeconds}
           todayElapsedSeconds={
@@ -1659,7 +1714,7 @@ function FocusContent({
           isEnding={isEnding}
           endError={endError}
           flowNudge={flowNudge}
-          onOpenBackgroundPicker={focusBg.openPicker}
+          onOpenBackgroundPicker={renderTimer ? undefined : focusBg.openPicker}
           onTogglePause={handleTogglePause}
           onEndSession={handleEndSession}
           onCompleteQuest={questData ? handleCompleteQuest : undefined}
@@ -1676,7 +1731,7 @@ function FocusContent({
 
       {/* End / Complete failure feedback — never fail silently */}
       <AnimatePresence>
-        {endError && (
+        {endError && !renderTimer && (
           <motion.div
             role="alert"
             data-timer-obstacle="end-error"
@@ -1705,6 +1760,7 @@ function FocusContent({
         {showQuestPopup && questData && (
           <motion.div
             key="quest-completion-popup"
+            data-focus-quest-popup=""
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.14 } }}
@@ -1769,13 +1825,13 @@ function FocusContent({
           </div>
         ) : null}
         {/* The desk companion and candle. Not in a study room, whose corners belong to the room. */}
-        {!simple && !isRoomVariant ? (
+        {!simple && !isRoomVariant && !renderTimer ? (
           <FocusDesk mood={phase === "done" ? "done" : isBreak || isPaused ? "awake" : "focus"} lowPower={lowPower} />
         ) : null}
         <FocusToolWindow />
         <InvisibleSylvie timerAlign={soloPlacement.align} scenic={!focusBg.isClassic} />
         <FocusToolsDock
-          dimControl={{ isDimActive, isLightMode, onToggleDim: toggleDim }}
+          dimControl={renderTimer ? undefined : { isDimActive, isLightMode, onToggleDim: toggleDim }}
           keepAwakeControl={{
             isActive: keepAwake.isActive,
             isSupported: keepAwake.isSupported,
@@ -1785,22 +1841,24 @@ function FocusContent({
         />
 
         {/* Focus Background Picker Modal Dialogue */}
-        <FocusBackgroundPicker
-          isOpen={focusBg.isPickerOpen}
-          onClose={focusBg.closePicker}
-          catalog={focusBg.catalog}
-          activeCategory={focusBg.activeCategory}
-          activeBackground={focusBg.activeBackground}
-          isClassic={focusBg.isClassic}
-          isPreloadingImage={focusBg.isPreloadingImage}
-          loadError={focusBg.loadError || focusBg.syncError}
-          onSelectBackground={focusBg.selectBackground}
-          userCustomBackgrounds={focusBg.customBackgrounds}
-          activeSource={focusBg.activeSource}
-          activeCustomBackground={focusBg.activeCustomBackground}
-          onSelectCustomBackground={focusBg.selectCustomBackground}
-          currentViewport={currentViewport}
-        />
+        {!renderTimer && (
+          <FocusBackgroundPicker
+            isOpen={focusBg.isPickerOpen}
+            onClose={focusBg.closePicker}
+            catalog={focusBg.catalog}
+            activeCategory={focusBg.activeCategory}
+            activeBackground={focusBg.activeBackground}
+            isClassic={focusBg.isClassic}
+            isPreloadingImage={focusBg.isPreloadingImage}
+            loadError={focusBg.loadError || focusBg.syncError}
+            onSelectBackground={focusBg.selectBackground}
+            userCustomBackgrounds={focusBg.customBackgrounds}
+            activeSource={focusBg.activeSource}
+            activeCustomBackground={focusBg.activeCustomBackground}
+            onSelectCustomBackground={focusBg.selectCustomBackground}
+            currentViewport={currentViewport}
+          />
+        )}
       </div>
     </FocusToolsProvider>
     </FocusRoomShellContext.Provider>
@@ -1818,7 +1876,9 @@ function FocusRoute(props: FocusScreenProps) {
   // Bumped when a session ends with endRedirect={null}: remounting FocusContent is the same
   // fresh start a new visit gets (finishSession already cleared the cache and journal).
   const [resetNonce, setResetNonce] = useState(0);
-  const key = `${params.get("subjectId") ?? "general"}:${params.get("questId") ?? "none"}:${resetNonce}`;
+  const subject = props.target ? props.target.subjectId : params.get("subjectId");
+  const quest = props.target ? props.target.questId : params.get("questId");
+  const key = `${subject ?? "general"}:${quest ?? "none"}:${resetNonce}`;
   const onReset = () => setResetNonce((n) => n + 1);
   if (roomShell.sharedFocusBg) {
     return <FocusContent key={key} {...props} onReset={onReset} focusBg={roomShell.sharedFocusBg} />;

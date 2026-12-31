@@ -269,7 +269,6 @@ describe("Prelaunch lockdown (PRELAUNCH_MODE=true)", () => {
     "/focus-party",
     "/shop",
     "/admin",
-    "/companion-prototype",
     "/profile/alex",
   ])("redirects direct page access at %s during prelaunch", async (path) => {
     process.env.PRELAUNCH_MODE = "true";

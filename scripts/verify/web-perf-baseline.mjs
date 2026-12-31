@@ -404,44 +404,6 @@ function buildApiFixtures(appearanceState = { activeTheme: "cyberpunk", activeBa
     hasStreakFreeze: true,
   };
 
-  const shopCatalog = [
-    {
-      id: 1,
-      sku: "form_monarch_scholar",
-      name: "Astral Archivist",
-      description: "Celestial study cloak infused with starlight sigils.",
-      category: "HUNTER_FORM",
-      slot: "CHESTPLATE",
-      rarity: "EPIC",
-      rankRequirement: "RANK E",
-      costSylph: 180,
-      spriteLayer: "outfit_astral",
-    },
-    {
-      id: 2,
-      sku: "aura_celestial",
-      name: "Solaris Halo",
-      description: "Warm golden resonance around your companion.",
-      category: "AURA",
-      slot: "NONE",
-      rarity: "RARE",
-      rankRequirement: "RANK E",
-      costSylph: 120,
-      spriteLayer: "aura_monarch",
-    },
-    {
-      id: 3,
-      sku: "streak_freeze",
-      name: "Streak Freeze",
-      description: "Protects your streak for one missed active day.",
-      category: "CONSUMABLE",
-      slot: "NONE",
-      rarity: "COMMON",
-      rankRequirement: "RANK E",
-      costSylph: 75,
-    },
-  ];
-
   return function resolveApiResponse(urlString, method) {
     const parsed = new URL(urlString);
     const path = parsed.pathname;
@@ -728,7 +690,6 @@ function buildApiFixtures(appearanceState = { activeTheme: "cyberpunk", activeBa
         },
       };
     }
-    if (path === "/api/shop") return { status: 200, body: { catalog: shopCatalog, inventory: [], stats: statsObj } };
     if (path === "/api/inventory") return { status: 200, body: { inventory: [], stats: statsObj } };
     if (path === "/api/cosmetics") {
       return {

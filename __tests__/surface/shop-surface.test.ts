@@ -1,20 +1,11 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { prisma } from "@/lib/prisma";
+import { describe, it, expect } from "vitest";
 import {
   isRankSufficient,
   calculateSetBundlePrice,
 } from "@/lib/shop-items";
 import { CATALOG_ITEMS as ARCHIVED_CATALOG_ITEMS } from "@/archive/legacy_catalog/shop-items.legacy";
-import { POST as purchaseRoute } from "@/app/api/shop/purchase/route";
-import { GET as getShopRoute } from "@/app/api/shop/route";
-import { NextRequest } from "next/server";
-import * as auth from "@/lib/auth";
 
-describe("Surface Overhaul Phase 1 — Interactive System Store (`/shop`)", () => {
-  beforeEach(() => {
-    vi.restoreAllMocks();
-  });
-
+describe("The old shop catalogue, kept for items people already own", () => {
   describe("Rank Gating & Weight Calculations", () => {
     it("evaluates rank sufficiency accurately across all 8 tiers", () => {
       expect(isRankSufficient("RANK E", "RANK E")).toBe(true);
@@ -60,99 +51,6 @@ describe("Surface Overhaul Phase 1 — Interactive System Store (`/shop`)", () =
         const slots = pieces.map((p) => p.slot).sort();
         expect(slots).toEqual(["BOOTS", "CHESTPLATE", "HELMET", "PANTS"]);
       });
-    });
-  });
-
-  describe("Atomic Shop Purchase API Endpoint (`POST /api/shop/purchase`)", () => {
-    it("rejects unauthenticated requests", async () => {
-      const req = new NextRequest("http://localhost:3000/api/shop/purchase", {
-        method: "POST",
-        body: JSON.stringify({ itemId: 1 }),
-      });
-
-      const res = await purchaseRoute(req);
-      expect(res.status).toBe(401);
-    });
-
-    it("executes purchase inside atomic transaction and returns remaining currency", async () => {
-      vi.spyOn(auth, "verifyToken").mockResolvedValue({ userId: 101, username: "hunter_x" } as any);
-      vi.spyOn(prisma.user, "findUnique").mockResolvedValue({ username: "hunter_x" } as any);
-
-      // Mock $transaction
-      const mockRpcResult = [
-        {
-          success: true,
-          remaining_currency: 850,
-          inventory_id: 42,
-          new_quantity: 1,
-        },
-      ];
-
-      vi.spyOn(prisma, "$transaction").mockImplementation(async (cb: any) => {
-        const fakeTx = {
-          $executeRaw: vi.fn().mockResolvedValue(1),
-          $queryRaw: vi.fn().mockResolvedValue(mockRpcResult),
-        };
-        return cb(fakeTx);
-      });
-
-      const req = new NextRequest("http://localhost:3000/api/shop/purchase", {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer valid-jwt-token",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ itemId: 5 }),
-      });
-
-      const res = await purchaseRoute(req);
-      expect(res.status).toBe(200);
-
-      const json = await res.json();
-      expect(json.success).toBe(true);
-      expect(json.remainingCurrency).toBe(850);
-      expect(json.inventoryId).toBe(42);
-      expect(json.newQuantity).toBe(1);
-    });
-
-    it("handles Insufficient Sylph exception with status 400", async () => {
-      vi.spyOn(auth, "verifyToken").mockResolvedValue({ userId: 101, username: "hunter_x" } as any);
-      vi.spyOn(prisma.user, "findUnique").mockResolvedValue({ username: "hunter_x" } as any);
-
-      vi.spyOn(prisma, "$transaction").mockRejectedValue(new Error("Insufficient Sylph"));
-
-      const req = new NextRequest("http://localhost:3000/api/shop/purchase", {
-        method: "POST",
-        headers: {
-          Authorization: "Bearer valid-jwt-token",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ itemId: 99 }),
-      });
-
-      const res = await purchaseRoute(req);
-      expect(res.status).toBe(400);
-
-      const json = await res.json();
-      expect(json.error).toBe("Insufficient Sylph");
-    });
-  });
-
-  describe("Shop Catalog API Endpoint (`GET /api/shop`)", () => {
-    it("returns catalog and default stats for unauthenticated visitors", async () => {
-      vi.spyOn(prisma.item, "findMany").mockResolvedValue(ARCHIVED_CATALOG_ITEMS.map((item, idx) => ({ ...item, id: idx + 1 })) as any);
-
-      const req = new NextRequest("http://localhost:3000/api/shop", {
-        method: "GET",
-      });
-
-      const res = await getShopRoute(req);
-      expect(res.status).toBe(200);
-
-      const json = await res.json();
-      expect(Array.isArray(json.catalog)).toBe(true);
-      expect(json.catalog.length).toBeGreaterThanOrEqual(0);
-      expect(json.stats.rank).toBe("RANK E");
     });
   });
 });

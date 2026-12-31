@@ -20,7 +20,7 @@ export default function WorldScreen() {
   const { user, isLoading, refreshStats } = useAuth();
   const userId = user?.id ?? null;
   const session = useStudySession(userId, user?.activeSessionStartedAt);
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState<"walk" | "desk" | null>(null);
   const [settings, setSettings] = useState<WorldSettings | null>(null);
   const [outcome, setOutcome] = useState<LoadOutcome | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -57,14 +57,14 @@ export default function WorldScreen() {
   const toGate = useCallback(() => {
     setOutcome(null);
     setSettings(null);
-    setPlaying(false);
+    setPlaying(null);
   }, []);
 
   if (access === null) return <div className={styles.screen} />;
   if (playing && outcome?.load && settings && userId !== null) {
     return (
       <div className={styles.screen}>
-        <PlayView load={outcome.load} userKey={String(userId)} settings={settings} session={session} onGate={toGate} />
+        <PlayView load={outcome.load} userKey={String(userId)} settings={settings} atDesk={playing === "desk"} elsewhere={!!session && !session.here} onGate={toGate} />
         {access === "small" ? <Unsupported reason="small" /> : null}
       </div>
     );
@@ -86,7 +86,7 @@ export default function WorldScreen() {
       session={session}
       settings={settings}
       onSettings={change}
-      onEnter={() => setPlaying(true)}
+      onEnter={(atDesk) => setPlaying(atDesk ? "desk" : "walk")}
     />
   );
 }

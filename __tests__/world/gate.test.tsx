@@ -9,7 +9,7 @@ import { Gate } from "@/app/world/components/Gate";
 import { readBackup, writeBackup } from "@/lib/world/client";
 import { defaultDoc } from "@/lib/world/doc";
 import { worldAccess } from "@/lib/world/ui/device";
-import { studyBlock } from "@/lib/world/ui/session";
+import { openSession } from "@/lib/world/ui/session";
 import { DEFAULT_SETTINGS } from "@/lib/world/ui/settings";
 import { progress } from "./fake-engine";
 
@@ -102,22 +102,28 @@ describe("the engine stays out until Enter", () => {
 });
 
 describe("a running study session", () => {
-  it("replaces Enter with the way back to it", async () => {
+  it("on this device goes straight to a desk", async () => {
     mocks.local.mockReturnValue({ snapshot: { isPaused: false, timestamp: Date.now() }, subjectId: "5", questId: null });
     render(<WorldScreen />);
-    expect(await screen.findByRole("link", { name: "Go to your session" })).toHaveAttribute("href", "/focus?subjectId=5");
+    fireEvent.click(await screen.findByRole("button", { name: "Take your desk" }));
+    expect(mocks.loadEngine).toHaveBeenCalledTimes(1);
+  });
+
+  it("on another device has to be finished there", () => {
+    render(<Gate load={load} userKey="7" deviceOnly={false} session={{ href: "/timer", here: false }} settings={{ ...DEFAULT_SETTINGS }} onSettings={() => {}} onEnter={() => {}} />);
+    expect(screen.getByRole("link", { name: "Go to your session" })).toHaveAttribute("href", "/timer");
     expect(screen.queryByRole("button", { name: "Enter" })).not.toBeInTheDocument();
-    expect(screen.getByText(/time here never counts as study/)).toBeInTheDocument();
   });
 
   it.each([
     ["nothing", null, null, null],
     ["a paused timer", { paused: true, updatedAt: 1000, subjectId: null, questId: null }, null, null],
+    ["a paused timer the server still calls running", { paused: true, updatedAt: 1000, subjectId: null, questId: null }, "2026-01-01T00:00:00Z", null],
     ["an abandoned timer", { paused: false, updatedAt: -13 * 3600_000, subjectId: null, questId: null }, null, null],
-    ["a running timer", { paused: false, updatedAt: 1000, subjectId: null, questId: null }, null, { href: "/focus" }],
-    ["a session on another device", null, "2026-01-01T00:00:00Z", { href: "/timer" }],
+    ["a running timer", { paused: false, updatedAt: 1000, subjectId: null, questId: null }, null, { href: "/focus", here: true }],
+    ["a session on another device", null, "2026-01-01T00:00:00Z", { href: "/timer", here: false }],
   ])("%s", (_name, local, server, expected) => {
-    expect(studyBlock(local, server, 2000)).toEqual(expected);
+    expect(openSession(local, server, 2000)).toEqual(expected);
   });
 });
 

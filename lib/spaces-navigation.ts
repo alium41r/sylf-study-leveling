@@ -131,7 +131,7 @@ export function spaceNeedsComputer(space: SpaceId): boolean {
 }
 
 /** Routes that draw no Spaces navigation: the landing and sign-in flows, full-screen focus and /world, settings and parties. */
-const CHROMELESS_EXACT = ["/", "/companion-prototype", "/login", "/register", "/focus", "/onboarding"];
+const CHROMELESS_EXACT = ["/", "/login", "/register", "/focus", "/onboarding"];
 const CHROMELESS_PREFIXES = ["/settings", "/focus-party"];
 
 export function showsSpacesNavigation(pathname: string | null | undefined): boolean {

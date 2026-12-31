@@ -147,3 +147,31 @@ it("accepts another device's resumed state and greater accepted totals when no l
   await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
   expect(screen.getByTestId("elapsed")).toHaveTextContent("41");
 });
+
+it("studies the given target instead of the address, and only a host with a pause handle pauses it on unmount", async () => {
+  mode();
+  const key = "runningTimerState_5_none_7";
+  const target = { subjectId: "5", subjectName: "Physics", questId: null };
+  const bare = render(<FocusScreen target={target} />);
+  await act(async () => { vi.advanceTimersByTime(2000); });
+  bare.unmount();
+  await act(async () => {});
+  expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({ isPaused: false });
+  expect(localStorage.getItem(cacheKey)).toBeNull();
+
+  const handle: { current: (() => void) | null } = { current: null };
+  const hosted = render(<FocusScreen target={target} pauseHandleRef={handle} />);
+  await act(async () => { vi.advanceTimersByTime(1000); });
+  hosted.unmount();
+  await act(async () => {});
+  expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({ isPaused: true, focusMs: 3000 });
+});
+
+it("hands an ended session to the host instead of redirecting", () => {
+  mode();
+  const onEnded = vi.fn();
+  render(<FocusScreen onEnded={onEnded} />);
+  fireEvent.click(screen.getByText("End"));
+  expect(onEnded).toHaveBeenCalledOnce();
+  expect(mocks.replace).not.toHaveBeenCalled();
+});

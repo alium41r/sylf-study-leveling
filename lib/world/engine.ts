@@ -15,6 +15,7 @@ import { createActions, failed } from "./engine/actions";
 import { chimneyOf } from "./engine/chimney";
 import { createHangingLamps, type HangingLamps } from "./engine/lamps";
 import { moodFor } from "./engine/chapter";
+import { createCompany, type Company } from "./engine/company";
 import { createCompanion, type Companion } from "./engine/pet";
 import { HOMEWARD, LISTEN, createStage, type Stage } from "./engine/stage";
 import { arrivalScript, closeScript, createMemory, createTeller, openScript, owed, rankScript, waitScript, type Script } from "./engine/story";
@@ -38,8 +39,10 @@ import { BLUEPRINTS } from "./gen/blueprints";
 import { FAR_LAMP, STORY_SYLVIE } from "./gen/story-spots";
 import { BLOCKS } from "./blocks";
 import { BLOCK_SETS, isOwned, itemOf } from "./market/catalog";
+import type { CompanyState, CompanyStudy } from "./company/types";
 import { createFollowCamera } from "./play/camera";
 import { createController, type ControllerEnv, type MoveIntent } from "./play/controller";
+import { createDeskCamera } from "./play/deskCamera";
 import { createInput, type Input, type KeyPress } from "./play/input";
 import { pickInteractable } from "./play/interact";
 import { createEnvironment, type Environment } from "./render/environment";
@@ -142,6 +145,10 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     letter: doc.letter,
     pet: doc.pet,
     petCard: false,
+    seated: false,
+    desk: null,
+    friends: [],
+    waves: 0,
     story: storyNow(),
     scene: null,
     busy: false,
@@ -180,6 +187,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
   let lanterns: Ornament | null = null;
   let smoke: Smoke | null = null;
   let hanging: HangingLamps | null = null;
+  const company: Company = createCompany(scene);
   let trail: { id: string; actor: Trail } | null = null;
   const trailState = { position: { x: 0, y: 0, z: 0 } as Vec3, moving: false, gliding: false, reducedMotion: false };
   /** The home island's live grid, and its cells as generated. */
@@ -221,6 +229,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
   const where: Whereabouts = { x: 0, z: 0, yaw: 0, pet: null, petIsland: null };
   const petAt = { x: 0, z: 0 };
   const follow = createFollowCamera(camera);
+  const deskView = createDeskCamera(camera);
   const framing = createArrivalFraming(follow);
   const viewport = createViewport(camera);
   /** How far the person has turned to face whoever is looking, from 0 to 1. */
@@ -275,6 +284,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     crown.y += (tree.glow - crown.y) * k;
     crown.z += (tree.bare - crown.z) * k;
     crown.w += (tree.brown - crown.w) * k;
+    props.thin(crown.z);
     drain.value += (worldMood.drain - drain.value) * k;
     easing = left > 0.005;
   };
@@ -507,6 +517,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
   const petSpot: Interactable = { id: "pet", kind: "dragon", x: 0, y: -999, z: 0, radius: 2, prompt: "" };
   let current: Interactable | null = null;
   let seated: SeatSpot | null = null;
+  let seatId: string | null = null;
   /** Where they were standing when they sat down. */
   const satFrom: Vec3 = { x: 0, y: 0, z: 0 };
   let island: IslandId = "dawnreach";
@@ -515,12 +526,53 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
   let wasInColumn = false;
   let wasInWater = false;
 
+  /** The study clock at the desk, as the timer last reported it. */
+  let study: CompanyStudy | null = null;
+  /** Places nobody is sitting in. Islands add to the list as they are raised, so it is worked out again when it has grown. */
+  let taken = new Set<string>();
+  let vacantOf = { count: -1, taken, list: interactables as readonly Interactable[] };
+  const vacant = (): readonly Interactable[] => {
+    if (!taken.size) return interactables;
+    if (vacantOf.count !== interactables.length || vacantOf.taken !== taken) {
+      vacantOf = { count: interactables.length, taken, list: interactables.filter((item) => !taken.has(item.id)) };
+    }
+    return vacantOf.list;
+  };
+  let met = false;
+  const publishFriends = (): void => {
+    taken = company.taken();
+    store.set({ friends: company.list });
+  };
+  /** No longer sitting. Where they stand afterwards is up to the caller. */
+  const unseat = (): void => {
+    seated = null;
+    seatId = null;
+    if (store.get().seated || store.get().desk) store.set({ seated: false, desk: null });
+  };
+  /** Stands up on free floor, not inside the furniture. */
+  const standUp = (): void => {
+    if (!seated) return;
+    const spot = standSpot(solids, seated, satFrom);
+    controller.teleport(spot.x, spot.y + 0.02, spot.z, seated.yaw);
+    unseat();
+    redraw();
+  };
   const sit = (item: Interactable): void => {
     const at = islandAt(item);
+    seatId = item.id;
     seated = seatFor(item, at === "home" ? homeProps() : (builds.get(at)?.props ?? []));
     Object.assign(satFrom, controller.position);
     controller.motion.pose = seated.pose;
     controller.sit(seated);
+    store.set({ seated: true, desk: null });
+  };
+  /** Sits down to study. The timer opens a moment later, once they can be seen in the chair. */
+  const sitToStudy = (item: Interactable): void => {
+    sit(item);
+    const desk = { id: item.id, title: item.title ?? ISLAND_NAMES[islandAt(item)] };
+    after(settings.reducedMotion ? 0 : 0.45, () => {
+      if (seatId === item.id && store.get().mode === "explore") store.set({ desk, prompt: null, petCard: false });
+    });
   };
 
   /* ── The pet ── */
@@ -593,7 +645,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
   /** Brings the person to where Sylvie is. */
   const carry = (): void => {
     controller.teleport(LISTEN.x, LISTEN.y, LISTEN.z, LISTEN.yaw);
-    seated = null;
+    unseat();
     island = "dawnreach";
     follow.snap(target(), cameraSolids);
     if (doc.pet.mode === "follow") companion?.bring({ x: LISTEN.x - 1.2, y: LISTEN.y, z: LISTEN.z + 1.2 }, settings.reducedMotion);
@@ -698,6 +750,12 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     });
   };
 
+  const wave = (): void => {
+    if (store.get().phase !== "ready" || store.get().mode !== "explore") return;
+    controller.gesture("wave");
+    store.set({ waves: store.get().waves + 1 });
+  };
+
   const open = (panelRequest: WorldPlace): void => {
     audio.play(panelRequest === "book" ? "page" : "ui");
     store.set({ panelRequest });
@@ -723,9 +781,9 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     else if (item.kind === "locker") open("locker"); else if (item.kind === "bench") {
       sit(item);
     } else if (item.kind === "study-desk") {
-      sit(item);
-      // A moment to see yourself sit down before the dialog holds the world still.
-      after(0.6, () => store.set({ dialog: { kind: "study", title, text } }));
+      sitToStudy(item);
+    } else if (item.kind === "friend") {
+      wave();
     } else if (item.kind === "echo") {
       if (!doc.echoes.includes(item.id)) {
         const before = allowanceNow().lumen;
@@ -752,7 +810,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
   const arrive = (to: IslandId): void => {
     const spot = builds.get(to)!.arrival;
     controller.teleport(spot.x, spot.y, spot.z, spot.yaw);
-    seated = null;
+    unseat();
     framing.arrive(to, target(), cameraSolids);
     viewport.update(1, framing.lift);
     // A follower waits a little ahead and to one side.
@@ -779,6 +837,69 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     }
   };
 
+  /** Runs once an island stands, raising it first if it has to be. */
+  const whenRaised = (to: IslandId, then: () => void): void => {
+    if (builds.has(to)) then();
+    else if (to === "library" || to === "market") {
+      void loadLower(to)
+        .then(() => {
+          if (builds.has(to)) then();
+        })
+        .catch(() => toast(`${ISLAND_NAMES[to]} could not be raised. Try again.`, "warn"));
+    }
+  };
+  /** Fades to somewhere, unless a story or an undecided draft holds the person here. */
+  const goTo = (to: IslandId, midway: () => void): void => {
+    const state = store.get();
+    if (state.phase !== "ready" || state.scene) return;
+    store.set({ petCard: false });
+    if (state.mode === "build" && !exitBuild()) return toast("Keep or discard your draft first.", "warn");
+    whenRaised(to, () =>
+      fade(() => {
+        unseat();
+        midway();
+        chunks.process(Infinity, camera.position);
+      }));
+  };
+
+  /** Across from a friend who is studying, or at the big tables where there is room for company, or at any desk left in the Library. */
+  function takeDesk(): void {
+    if (store.get().desk) return;
+    goTo("library", () => {
+      const free = vacant().filter((item) => item.kind === "study-desk" && item.id.startsWith("library-") && item.seat);
+      const friend = interactables.find((item) => item.kind === "study-desk" && item.id.startsWith("library-") && taken.has(item.id));
+      const facing = friend?.seat ? { x: friend.seat.x - Math.sin(friend.seat.yaw) * 1.7, y: friend.seat.y, z: friend.seat.z - Math.cos(friend.seat.yaw) * 1.7 } : null;
+      const away = ({ seat }: Interactable): number => Math.hypot(seat!.x - facing!.x, seat!.z - facing!.z) + Math.abs(seat!.y - facing!.y) * 4;
+      const desk = facing
+        ? free.reduce<Interactable | undefined>((best, item) => (best && away(best) <= away(item) ? best : item), undefined)
+        : (free.find((item) => item.id.startsWith("library-long-1-c")) ?? free.find((item) => item.id.startsWith("library-long-")) ?? free[0]);
+      arrive("library");
+      if (!desk) return toast("Every desk is taken just now.", "warn");
+      controller.teleport(desk.seat!.x, desk.seat!.y + 0.02, desk.seat!.z, desk.seat!.yaw);
+      // Standing up again needs somewhere known to be clear.
+      sitToStudy(desk);
+      Object.assign(satFrom, builds.get("library")!.arrival);
+      follow.snap(target(), cameraSolids);
+    });
+  }
+
+  function visit(id: number): void {
+    const friend = company.get(id);
+    if (!friend) return;
+    const { state, name } = friend;
+    if (state.island === "home") return toast(`${name} is on their own island.`);
+    goTo(state.island, () => {
+      const now = company.get(id)?.state ?? state;
+      const { arrival } = builds.get(state.island)!;
+      const spot = standSpot(solids, now.seat?.spot ?? now.move, arrival);
+      controller.teleport(spot.x, spot.y + 0.02, spot.z, spot === arrival ? arrival.yaw : Math.atan2(spot.x - now.move.x, spot.z - now.move.z) + 0.4);
+      island = state.island;
+      follow.snap(target(), cameraSolids);
+      if (doc.pet.mode === "follow") companion?.bring({ x: spot.x, y: spot.y, z: spot.z }, settings.reducedMotion);
+      store.set({ island });
+    });
+  }
+
   const intent: MoveIntent = { moveX: 0, moveY: 0, run: false, jumpPressed: false, jumpHeld: false, cameraYaw: 0 };
   const still: MoveIntent = { moveX: 0, moveY: 0, run: false, jumpPressed: false, jumpHeld: false, cameraYaw: 0 };
   const cameraOptions = { sensitivity: settings.sensitivity, invertY: settings.invertY, reducedMotion: settings.reducedMotion };
@@ -793,14 +914,9 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     intent.cameraYaw = follow.yaw;
     const jumped = intent.jumpPressed && controller.grounded;
     const told = store.get().scene;
-    controller.update(dt, fading || told ? still : intent, environment);
+    controller.update(dt, fading || told || store.get().desk ? still : intent, environment);
     const { motion, position } = controller;
-    if (seated && !motion.sitting) {
-      // Stand up on free floor, not inside the furniture.
-      const spot = standSpot(solids, seated, satFrom);
-      controller.teleport(spot.x, spot.y + 0.02, spot.z, seated.yaw);
-      seated = null;
-    }
+    if (seated && !motion.sitting) standUp();
     if (controller.fell)
       fade(() => {
         controller.respawn(environment);
@@ -808,6 +924,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       });
     follow.update(dt, target(), state, cameraSolids, cameraOptions);
     builder?.blendOut(dt);
+    deskView.update(dt, store.get().desk && !told ? seated : null, state, cameraOptions);
     theatre?.direct(dt, told, settings.reducedMotion);
     framing.update(dt, !!told || motion.speed > 0.3 || !motion.grounded || state.left.x !== 0 || state.right.x !== 0 || state.lock.x !== 0 || state.zoom !== 0);
 
@@ -844,9 +961,10 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     petSpot.x = at.x;
     petSpot.y = Math.abs(at.y - position.y) < 2 ? position.y : at.y;
     petSpot.z = at.z;
-    let best = pickInteractable(interactables, position, controller.yaw, current?.id ?? null);
+    let best = pickInteractable(vacant(), position, controller.yaw, current?.id ?? null);
     if (best?.id === "sylvie" && !theatre!.present) best = null;
-    // Things with something to say come before the pet.
+    // Things with something to say come before friends, and friends before the pet.
+    best ??= company.near(position);
     if (!best && companion!.present && Math.hypot(at.x - position.x, at.z - position.z) <= petSpot.radius && Math.abs(at.y - position.y) < 2) best = petSpot;
     if (motion.sitting || told || store.get().petCard) best = null;
     if (best === petSpot) petSpot.prompt = `Greet ${doc.pet.name}`;
@@ -866,7 +984,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     if (island !== "home") return toast("Cross the west bridge to build on your island.");
     store.set({ mode: "build", prompt: null, gliding: false, petCard: false });
     current = null;
-    seated = null;
+    unseat();
     avatar!.group.visible = true;
     builder.enter(controller.position);
     complete("open-build");
@@ -934,7 +1052,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     const turn = Math.atan2(position.x - camera.position.x, position.z - camera.position.z) - controller.yaw;
     avatar!.group.rotation.y = controller.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * facing;
     if (dt > 0) avatar!.update(dt, motion);
-    avatar!.group.visible = state.mode === "build" || !!theatre?.framing || follow.avatarFade < 0.7;
+    avatar!.group.visible = state.mode === "build" || !!theatre?.framing || (follow.avatarFade < 0.7 && deskView.blend < 0.55);
     if (dt > 0) {
       petFrame.pet = doc.pet;
       petFrame.gliding = motion.gliding;
@@ -975,6 +1093,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       focus.y = camera.position.y + forward.y * reach;
       focus.z = camera.position.z + forward.z * reach;
     } else Object.assign(focus, position);
+    company.update(dt, camera, settings.reducedMotion, Date.now(), !!store.get().desk);
     env!.update(dt, camera, focus);
     builder?.draw();
     columns.update(elapsed);
@@ -1038,10 +1157,13 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
   const frame = (time: number): void => {
     if (!running) return;
     raf = requestAnimationFrame(frame);
+    // Someone studying is looking at their book: half the frames are plenty, and the machine stays cool and quiet.
+    const calm = !!study && !study.paused && !!store.get().desk && deskView.blend === 1;
+    if (calm && last && time - last < 30) return;
     const real = last ? (time - last) / 1000 : 1 / 60;
     last = time;
     try {
-      if (governor.frame(real) !== null) applyQuality();
+      if (!calm && governor.frame(real) !== null) applyQuality();
       if (real > 0) fps += (1 / real - fps) * 0.05;
       tick(Math.min(0.05, Math.max(0, real)));
     } catch (error) {
@@ -1311,6 +1433,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       lanterns?.dispose();
       smoke?.dispose();
       hanging?.dispose();
+      company.dispose();
       env?.dispose();
       columns.dispose();
       const materials = new Set<THREE.Material>();
@@ -1395,6 +1518,42 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
       publishScene();
     },
     clearPanelRequest: () => store.set({ panelRequest: null }),
+    standUp,
+    takeDesk,
+    setStudy(next) {
+      study = next;
+    },
+    setCompany(friends) {
+      const before = new Set(company.list.map(({ id }) => id));
+      company.set(friends);
+      // The first list is who was here already. After that, someone new is worth a word.
+      const came = met ? friends.find(({ id }) => !before.has(id)) : undefined;
+      if (friends.length) met = true;
+      if (came && !store.get().desk) toast(`${came.name} came to Sylf World.`);
+      publishFriends();
+      redraw();
+    },
+    moveCompanion: (id, move) => company.move(id, move),
+    waveCompanion(id) {
+      const friend = company.get(id);
+      if (!friend) return;
+      company.wave(id);
+      toast(`${friend.name} waved.`);
+    },
+    wave,
+    visit,
+    presence(): CompanyState | null {
+      if (disposed || store.get().phase !== "ready") return null;
+      const { position, motion } = controller;
+      return {
+        island,
+        move: { x: position.x, y: position.y, z: position.z, yaw: controller.yaw, speed: motion.speed, vy: motion.vy, grounded: motion.grounded, gliding: motion.gliding },
+        seat: seated && seatId ? { id: seatId, spot: seated } : null,
+        look: doc.avatar,
+        wear: doc.wear,
+        study: seated && store.get().desk ? study : null,
+      };
+    },
     async buy(sku, quantity) {
       const result = await act(() => buy(sku, quantity));
       if (result.ok) {
@@ -1448,7 +1607,7 @@ export function createWorldEngine(canvas: HTMLCanvasElement, { load, settings: g
     unstick() {
       if (store.get().phase !== "ready") return;
       controller.unstick(environment);
-      seated = null;
+      unseat();
       follow.snap(target(), cameraSolids);
       redraw();
     },

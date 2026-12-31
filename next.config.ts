@@ -23,7 +23,7 @@ const r2Origin = /^[0-9a-f]{32}$/.test(process.env.R2_ACCOUNT_ID ?? "")
   : null;
 const connectSrc = [
   "'self'",
-  ...(supabaseOrigin ? [supabaseOrigin, supabaseOrigin.replace(/^https/, "wss")] : []),
+  ...(supabaseOrigin ? [supabaseOrigin, supabaseOrigin.replace(/^http/, "ws")] : []),
   ...(r2Origin ? [r2Origin] : []),
 ].join(" ");
 

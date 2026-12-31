@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Archive, Camera, BookOpen, Hammer, Map as MapIcon, Menu, Store } from "lucide-react";
+import { Archive, Camera, BookOpen, Hammer, Map as MapIcon, Menu, Store, Timer, Users } from "lucide-react";
 import { Button, Marker } from "@/app/components/aloft/ui";
 import { ISLAND_NAMES, type Bag, type WorldEngine } from "@/lib/world/contracts";
 import { useWorld } from "../useWorld";
@@ -12,14 +12,14 @@ import { SaveBadge } from "./SaveBadge";
 import { SessionNote, ToastPill } from "./Toast";
 import styles from "../world.module.css";
 
-export type Panel = "travel" | "book" | "market" | "locker" | "settings" | "history";
+export type Panel = "travel" | "book" | "market" | "locker" | "friends" | "settings" | "history";
 
 interface ExploreHudProps {
   engine: WorldEngine;
   userKey: string;
   playerName: string;
-  /** Where the running study session lives, or null. */
-  session: string | null;
+  /** A study session is running on another device. */
+  elsewhere: boolean;
   onPanel: (panel: Panel) => void;
   /** The camera, for someone who has one. */
   onCamera?: () => void;
@@ -32,7 +32,7 @@ interface ExploreHudProps {
 /** The tools step back when the mouse has been still this long. */
 const REST_MS = 4000;
 
-export function ExploreHud({ engine, userKey, playerName, session, onPanel, onCamera, onMenu, onBuild, covered }: ExploreHudProps) {
+export function ExploreHud({ engine, userKey, playerName, elsewhere, onPanel, onCamera, onMenu, onBuild, covered }: ExploreHudProps) {
   const island = useWorld(engine, (s) => s.island);
   const name = useWorld(engine, (s) => s.name);
   const near = useWorld(engine, (s) => s.prompt);
@@ -42,6 +42,7 @@ export function ExploreHud({ engine, userKey, playerName, session, onPanel, onCa
   const bag = useWorld(engine, (s) => s.bag);
   const progress = useWorld(engine, (s) => s.story);
   const pet = useWorld(engine, (s) => s.pet?.name ?? "");
+  const company = useWorld(engine, (s) => s.friends?.length ?? 0);
   const promise = useWorld(engine, (s) => s.promise ?? "");
   const cluster = useRef<HTMLDivElement>(null);
   const story = useStoryCard(userKey, progress);
@@ -50,7 +51,7 @@ export function ExploreHud({ engine, userKey, playerName, session, onPanel, onCa
   // At most two things speak at once, most pressing first. A save problem also gets a few seconds to itself.
   const problem = save === "device" || save === "failed" || save === "conflict";
   const held = useMoment(problem ? save : null, 4000, (fresh) => fresh);
-  let room = 2 - (problem ? 1 : 0) - (session ? 1 : 0) - (prompt ? 1 : 0);
+  let room = 2 - (problem ? 1 : 0) - (elsewhere ? 1 : 0) - (prompt ? 1 : 0);
   const take = (wanted: boolean) => wanted && !held && room-- > 0;
   const stepsOpen = take(open && story.wanted && !covered);
   const saying = useMoment(toast?.id ?? null, 5000, take);
@@ -86,7 +87,7 @@ export function ExploreHud({ engine, userKey, playerName, session, onPanel, onCa
         ) : null}
       </div>
       <div className={styles.notes}>
-        {session ? <SessionNote /> : null}
+        {elsewhere ? <SessionNote /> : null}
         <div aria-live="polite">{toast && saying ? <ToastPill key={toast.id} text={toast.text} tone={toast.tone} /> : null}</div>
       </div>
       <div className={styles.topRight}>
@@ -97,10 +98,12 @@ export function ExploreHud({ engine, userKey, playerName, session, onPanel, onCa
             </Button>
           ) : null}
           <Surface as="nav" className={styles.tools} aria-label="World tools">
+            {tool("Study at a desk", "T", Timer, () => engine.takeDesk())}
             {tool("Map", "M", MapIcon, () => onPanel("travel"))}
             {tool("Book", "J", BookOpen, () => onPanel("book"))}
             {tool("Market", "K", Store, () => onPanel("market"))}
             {tool("Locker", "L", Archive, () => onPanel("locker"))}
+            {tool(company ? `Friends, ${company} here` : "Friends", "F", Users, () => onPanel("friends"))}
             {onCamera ? tool("Camera", "P", Camera, onCamera) : null}
             {tool("Menu", "Esc", Menu, onMenu)}
           </Surface>

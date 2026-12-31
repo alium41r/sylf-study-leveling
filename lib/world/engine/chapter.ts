@@ -4,7 +4,7 @@ import { REGIONS } from "../render/material";
 export interface WorldMood {
   /** How brightly each region's windows and lamps burn, indexed as `REGIONS`. Under a half is dark. */
   lit: number[];
-  /** The golden tree: brightness, its own light, the share of leaves gone and how brown the rest are. */
+  /** The golden tree: brightness, its own light, the share of the crown gone and how brown the rest is. */
   tree: { dim: number; glow: number; bare: number; brown: number };
   /** How thickly leaves fall from it, 0 to 1. */
   petals: number;
@@ -24,14 +24,14 @@ const UNLIT = 0.12;
 
 /** By the chapter under way: 0 before the opening, 8 once the story is told. Each finished chapter fills the tree in. */
 const TREE = [
-  { dim: 0.72, glow: 0, bare: 0.46, brown: 0.95 },
-  { dim: 0.72, glow: 0, bare: 0.46, brown: 0.95 },
-  { dim: 0.84, glow: 0.02, bare: 0.32, brown: 0.66 },
-  { dim: 0.92, glow: 0.07, bare: 0.22, brown: 0.44 },
-  { dim: 0.97, glow: 0.12, bare: 0.14, brown: 0.26 },
-  { dim: 0.42, glow: 0, bare: 0.45, brown: 0.9 },
-  { dim: 1, glow: 0.17, bare: 0.1, brown: 0.1 },
-  { dim: 1.02, glow: 0.22, bare: 0.03, brown: 0 },
+  { dim: 0.86, glow: 0.02, bare: 0.75, brown: 0.5 },
+  { dim: 0.86, glow: 0.02, bare: 0.75, brown: 0.5 },
+  { dim: 0.92, glow: 0.05, bare: 0.56, brown: 0.32 },
+  { dim: 0.96, glow: 0.09, bare: 0.4, brown: 0.2 },
+  { dim: 0.98, glow: 0.13, bare: 0.26, brown: 0.1 },
+  { dim: 0.45, glow: 0, bare: 0.8, brown: 0.9 },
+  { dim: 1, glow: 0.17, bare: 0.14, brown: 0 },
+  { dim: 1.02, glow: 0.22, bare: 0.05, brown: 0 },
   { dim: 1.08, glow: 0.42, bare: 0, brown: 0 },
 ] as const;
 const PETALS = [0, 0.04, 0.12, 0.22, 0.34, 0, 0.5, 0.66, 1] as const;

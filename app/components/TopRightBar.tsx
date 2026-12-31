@@ -25,7 +25,6 @@ const INLINE_HEADER_PREFIXES = [
   "/forgot-password",
   "/reset-password",
   "/onboarding",
-  "/companion-prototype",
   "/dev",
 ];
 

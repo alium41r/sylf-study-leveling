@@ -267,7 +267,7 @@ export default function SettingsPanel() {
   }, [isOpen, handleClose]);
 
   // Don't render on public pages or when user is not logged in
-  const PUBLIC_PATHS = ["/", "/companion-prototype", "/login", "/register", "/focus"];
+  const PUBLIC_PATHS = ["/", "/login", "/register", "/focus"];
   if (!user || PUBLIC_PATHS.includes(pathname) || isWorldGamePath(pathname)) return null;
 
   const handleTileClick = (tile: SettingsTile) => {

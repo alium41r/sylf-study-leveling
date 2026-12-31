@@ -10,6 +10,8 @@ import { fake, progress } from "./fake-engine";
 const mocks = vi.hoisted(() => ({ loadEngine: vi.fn(), playing: false, toggle: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/app/components/AuthProvider", () => ({ useAuth: () => ({ refreshStats: async () => {} }) }));
+vi.mock("@/app/world/useCompany", () => ({ useCompany: () => "connected" }));
+vi.mock("@/app/world/components/desk/Desk", () => ({ default: ({ title }: { title: string }) => <p>Timer at the {title}</p> }));
 vi.mock("@/app/world/loadEngine", () => ({ loadEngine: mocks.loadEngine }));
 vi.mock("@/app/components/AcousticsContext", () => ({
   useAcoustics: () => ({ isPlaying: mocks.playing, activeTrack: { title: "Rain" }, togglePlay: mocks.toggle }),
@@ -18,8 +20,8 @@ vi.mock("@/app/components/CustomAudioContext", () => ({ useCustomAudio: () => ({
 
 const show = (world: ReturnType<typeof fake>) =>
   render(
-    <WorldInterface engine={world.typed} userKey="7" playerName="Mira" session={null} history={{ list: async () => [], restore: async () => true }}
-      onHome={vi.fn()} onGate={vi.fn()} onStudy={vi.fn()} onReload={vi.fn()} />,
+    <WorldInterface engine={world.typed} userKey="7" playerName="Mira" elsewhere={false} history={{ list: async () => [], restore: async () => true }}
+      onHome={vi.fn()} onGate={vi.fn()} onReload={vi.fn()} />,
   );
 const press = (key: string) => fireEvent.keyDown(document.activeElement ?? window, { key });
 
@@ -192,11 +194,62 @@ describe("the engine's life", () => {
     const worlds: ReturnType<typeof fake>[] = [];
     mocks.loadEngine.mockResolvedValue(() => (worlds.push(fake()), worlds.at(-1)!.typed));
     const load = { doc: null, revision: 0, player: { name: "M", level: 1, rank: "E", studyMinutes: 0 }, allowance: { earth: 1, timber: 1, stone: 1, lumen: 1 }, progress: progress() };
-    const view = render(<StrictMode><PlayView load={load} userKey="7" settings={{ ...DEFAULT_SETTINGS }} session={null} onGate={vi.fn()} /></StrictMode>);
+    const view = render(<StrictMode><PlayView load={load} userKey="7" settings={{ ...DEFAULT_SETTINGS }} atDesk={false} elsewhere={false} onGate={vi.fn()} /></StrictMode>);
     await waitFor(() => expect(screen.getByRole("button", { name: "Menu" })).toBeInTheDocument());
     expect(document.querySelectorAll("canvas")).toHaveLength(1);
     view.unmount();
     expect(worlds.length).toBeGreaterThan(0);
     for (const world of worlds) expect(world.engine.dispose).toHaveBeenCalled();
+  });
+});
+
+describe("studying at a desk", () => {
+  it("puts the timer over the desk and everything else away", async () => {
+    const world = fake({ desk: { id: "library-long-1-c", title: "Long table" }, seated: true });
+    show(world);
+    expect(await screen.findByText("Timer at the Long table")).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "World tools" })).not.toBeInTheDocument();
+    // The timer has the keys: M is its mixer here, not the map.
+    for (const key of ["m", "k", "f", "t"]) press(key);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(world.engine.takeDesk).not.toHaveBeenCalled();
+    world.set({ desk: null, seated: false });
+    expect(screen.queryByText("Timer at the Long table")).not.toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "World tools" })).toBeInTheDocument();
+  });
+
+  it("is one key away", () => {
+    const world = fake();
+    show(world);
+    press("t");
+    expect(world.engine.takeDesk).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("friends", () => {
+  const friend = (patch: Record<string, unknown>) => ({ id: 2, name: "Hana", island: "library", seated: true, study: null, ...patch });
+
+  it("says who is here and what they are doing, and goes to them", () => {
+    const now = Date.now();
+    const world = fake({ friends: [
+      friend({ study: { phase: "focus", paused: false, seconds: 1500, at: now } }),
+      friend({ id: 3, name: "Bilal", study: { phase: "focus", paused: true, seconds: 60, at: now } }),
+      friend({ id: 4, name: "Aki", island: "home", seated: false }),
+    ] });
+    show(world);
+    fireEvent.click(screen.getByRole("button", { name: "Friends, 3 here" }));
+    expect(screen.getByText(/^Studying, 25:0/)).toBeInTheDocument();
+    expect(screen.getByText("Paused at 1:00")).toBeInTheDocument();
+    expect(screen.getByText("On their own island")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Go to Aki" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Go to Hana" }));
+    expect(world.engine.visit).toHaveBeenCalledWith(2);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("says so when nobody is", () => {
+    show(fake());
+    press("f");
+    expect(screen.getByText("None of your friends are in Sylf World right now.")).toBeInTheDocument();
   });
 });

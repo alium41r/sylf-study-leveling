@@ -111,7 +111,11 @@ function bole(s: Sculpt, top: number): void {
   }
 }
 
-export function goldenTree(): VoxelGrid {
+/**
+ * `bare` is the share of its crown the story has taken, 0 to 1. A thinner crown is built thinner, each mass drawn in towards the
+ * branch that carries it, so there is never a hollow shell to see into.
+ */
+export function goldenTree(bare = 0): VoxelGrid {
   const s = sculpt("golden-tree", CELL, 30, 56, 30, -2);
   roots(s);
   bole(s, 26);
@@ -135,6 +139,15 @@ export function goldenTree(): VoxelGrid {
     [{ x: 10, y: 24, z: 12, rx: 6.5, ry: 4, rz: 6 }, { x: 6, y: 22, z: 14, rx: 4, ry: 1.8, rz: 3.5 }],
     [{ x: -12, y: 39, z: -9, rx: 7.5, ry: 4.4, rz: 7 }],
   ];
-  clusters.forEach((blobs, n) => blobs.forEach((blob, i) => mass(s, blob, SUN, 71 + n * 7 + i, 2, 0.24)));
+  const full = 1 - Math.min(1, Math.max(0, bare));
+  const wide = 0.42 + 0.58 * full;
+  const tall = 0.55 + 0.45 * full;
+  clusters.forEach((blobs, n) => blobs.forEach((blob, i) => {
+    // The outer plates are the last to grow back.
+    if (i > 0 && full < 0.6 + i * 0.08) return;
+    const { x, y, z } = blobs[0];
+    const at = { x: x + (blob.x - x) * wide, y: y + (blob.y - y) * tall, z: z + (blob.z - z) * wide };
+    mass(s, { ...at, rx: blob.rx * wide, ry: blob.ry * tall, rz: blob.rz * wide }, SUN, 71 + n * 7 + i, 2, 0.24);
+  }));
   return finish(s);
 }

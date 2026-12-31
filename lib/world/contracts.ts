@@ -7,6 +7,7 @@
 import type { StoryLine } from "./story/types";
 import type { ResourceId } from "./blocks";
 import type { SupplyId, WorldGoods } from "./market/goods";
+import type { Companion, CompanionInfo, CompanyMove, CompanyState, CompanyStudy } from "./company/types";
 
 export type Vec3 = { x: number; y: number; z: number };
 export type Rot = 0 | 1 | 2 | 3; // quarter turns, counter-clockwise seen from above (three.js +y rotation of rot * PI/2)
@@ -65,7 +66,7 @@ export interface WaterBody { id: string; kind: "pool" | "fall" | "stream"; x0: n
 /** Rising air. Entering it lifts a person to `top`, where they drift until they steer out. */
 export interface AirColumn { id: string; x: number; z: number; radius: number; bottom: number; top: number; to: IslandId }
 
-export type InteractKind = "echo" | "study-desk" | "sign" | "bench" | "dragon" | "anchor" | "market-board" | "dock" | "shrine" | "book" | "lamp" | "locker" | "merchant";
+export type InteractKind = "echo" | "study-desk" | "sign" | "bench" | "dragon" | "anchor" | "market-board" | "dock" | "shrine" | "book" | "lamp" | "locker" | "merchant" | "friend";
 /** Exactly where one person sits: x and z under them, y the floor under the seat, and the way they face. On "floor" they sit cross-legged. */
 export interface SeatSpot { x: number; y: number; z: number; yaw: number; pose?: "chair" | "floor" }
 export interface Interactable { id: string; kind: InteractKind; x: number; y: number; z: number; radius: number; prompt: string; title?: string; text?: string; seat?: SeatSpot }
@@ -248,7 +249,7 @@ export interface StoryScene {
 export type WorldPlace = "market" | "locker" | "book";
 export type ActionResult = { ok: true; paid?: WorldPaid } | { ok: false; code: string; message: string };
 
-export interface WorldDialog { kind: "echo" | "text" | "study"; title: string; text: string; echo?: string }
+export interface WorldDialog { kind: "echo" | "text"; title: string; text: string; echo?: string }
 export interface GuideStep { id: string; label: string; hint: string; done: boolean }
 
 export type SaveState = "saved" | "saving" | "unsaved" | "device" | "failed" | "conflict";
@@ -283,6 +284,14 @@ export interface WorldUiState {
   pet: Pet;
   /** The pet is in reach and was asked for: its card is open beside it. */
   petCard: boolean;
+  /** Sitting anywhere. */
+  seated: boolean;
+  /** The study desk they are sitting at, where the timer opens in front of them. */
+  desk: { id: string; title: string } | null;
+  /** Friends in the world now, whichever island they are on. */
+  friends: CompanionInfo[];
+  /** Goes up by one each time the person waves. */
+  waves: number;
   /** The server's word, with deeds and echoes since the last save already added to the tasks. */
   story: WorldProgress;
   scene: StoryScene | null;
@@ -336,6 +345,23 @@ export interface WorldEngine {
   advanceScene(reply?: number): void;
   skipScene(): void;
   clearPanelRequest(): void;
+  /** Leaves the seat, on to free floor beside it. */
+  standUp(): void;
+  /** Goes to the Library and sits at a free desk there, or stays if already at one. */
+  takeDesk(): void;
+  /** The study clock at the desk as it is now, for the picture and for friends. Null when nothing is being timed. */
+  setStudy(study: CompanyStudy | null): void;
+  /** Everyone who is here now. Whoever is missing has left. */
+  setCompany(friends: readonly Companion[]): void;
+  /** Where one of them is now, many times a second while they walk. */
+  moveCompanion(id: number, move: CompanyMove): void;
+  /** A friend waved. */
+  waveCompanion(id: number): void;
+  wave(): void;
+  /** Goes to a friend and stands beside them. */
+  visit(id: number): void;
+  /** What friends should see of this person. Null until the world is ready. */
+  presence(): CompanyState | null;
   /** Each saves the island first, so that the server judges what is really there, and never charges or pays twice. */
   buy(sku: string, quantity?: number): Promise<ActionResult>;
   finishChapter(): Promise<ActionResult>;

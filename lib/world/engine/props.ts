@@ -2,10 +2,12 @@
 import * as THREE from "three";
 import type { PropKind, PropPlacement } from "../contracts";
 import { PROP_DEFS, propModel } from "../props";
+import { goldenTree } from "../props/trees";
 import { createVoxelMaterial, toGeometry } from "../render/material";
 import type { LampPoint } from "../render/lighting";
 import type { SolidBox } from "../voxel/physics";
 import { meshGrid } from "../voxel/mesh";
+import { PROP_LAYER } from "./chunks";
 
 const SQUARE = 32;
 /** Low things that vanish into the grass at a distance and cast no shadow worth drawing. */
@@ -36,11 +38,22 @@ export function lampsOf(props: Iterable<PropPlacement>, into: LampPoint[]): void
   }
 }
 
-interface Batch { mesh: THREE.InstancedMesh; signature: string; x: number; z: number; small: boolean }
+/** A few thousandths larger or smaller than its neighbours, so two objects that touch never share a surface and flicker. */
+export function ownSize({ x, z }: Pick<PropPlacement, "x" | "z">): number {
+  const seed = Math.sin(x * 12.9898 + z * 78.233) * 24634.6345;
+  return 1 + (seed - Math.floor(seed)) * 0.006;
+}
+
+/** The golden tree's crown is rebuilt in this many steps as it fills in. */
+const CROWN_STEPS = 16;
+
+interface Batch { mesh: THREE.InstancedMesh; signature: string; props: PropPlacement[]; x: number; z: number; small: boolean }
 
 interface PropRenderer {
   /** Makes one group show exactly these objects, rebuilding only the kinds and squares that differ. */
   set(group: string, props: Iterable<PropPlacement>): void;
+  /** Thins the golden tree's crown to what the story has left of it. */
+  thin(bare: number): void;
   /** Hides small things beyond `distance` metres of the eye. */
   cull(eye: THREE.Vector3, distance: number): void;
   dispose(): void;
@@ -56,10 +69,12 @@ export function createPropRenderer(scene: THREE.Scene): PropRenderer {
   const scale = new THREE.Vector3();
   const UP = new THREE.Vector3(0, 1, 0);
 
+  let bare = 0;
+  const modelOf = (kind: PropKind) => (kind === "golden-tree" && bare > 0 ? goldenTree(bare) : propModel(kind));
   const geometryOf = (kind: PropKind): THREE.BufferGeometry | null => {
     let geometry = geometries.get(kind);
     if (geometry === undefined) {
-      const data = meshGrid(propModel(kind));
+      const data = meshGrid(modelOf(kind));
       geometry = data ? toGeometry(data) : null;
       geometries.set(kind, geometry);
     }
@@ -74,15 +89,15 @@ export function createPropRenderer(scene: THREE.Scene): PropRenderer {
   const build = (kind: PropKind, props: PropPlacement[], signature: string): Batch | null => {
     const geometry = geometryOf(kind);
     if (!geometry) return null;
-    const model = propModel(kind);
-    const material = createVoxelMaterial({ cell: model.cell, sway: !!PROP_DEFS[kind].sways, leaves: kind === "golden-tree" });
+    const model = modelOf(kind);
+    const material = createVoxelMaterial({ cell: model.cell, sway: !!PROP_DEFS[kind].sways, leaves: kind === "golden-tree", layer: PROP_LAYER });
     const mesh = new THREE.InstancedMesh(geometry, material, props.length);
     // The model's corner sits relative to the foot; applying it per instance keeps the cell lines on the cells.
     offset.makeTranslation(model.origin.x, model.origin.y, model.origin.z);
     props.forEach((prop, i) => {
       position.set(prop.x, prop.y, prop.z);
       rotation.setFromAxisAngle(UP, (prop.rot * Math.PI) / 2);
-      scale.setScalar(prop.scale ?? 1);
+      scale.setScalar((prop.scale ?? 1) * ownSize(prop));
       mesh.setMatrixAt(i, matrix.compose(position, rotation, scale).multiply(offset));
     });
     const small = SMALL.has(kind);
@@ -91,7 +106,7 @@ export function createPropRenderer(scene: THREE.Scene): PropRenderer {
     mesh.matrixAutoUpdate = false;
     mesh.computeBoundingSphere();
     scene.add(mesh);
-    return { mesh, signature, small, x: mesh.boundingSphere!.center.x, z: mesh.boundingSphere!.center.z };
+    return { mesh, signature, props, small, x: mesh.boundingSphere!.center.x, z: mesh.boundingSphere!.center.z };
   };
 
   return {
@@ -119,6 +134,23 @@ export function createPropRenderer(scene: THREE.Scene): PropRenderer {
         if (next) batches.set(key, next);
         else batches.delete(key);
       }
+    },
+    thin(next) {
+      const step = Math.round(Math.min(1, Math.max(0, next)) * CROWN_STEPS) / CROWN_STEPS;
+      if (step === bare) return;
+      bare = step;
+      const old = geometries.get("golden-tree");
+      if (!old) return;
+      const trees: [Map<string, Batch>, string, Batch][] = [];
+      for (const batches of groups.values()) for (const [key, batch] of batches) if (key.startsWith("golden-tree:")) trees.push([batches, key, batch]);
+      geometries.delete("golden-tree");
+      for (const [batches, key, batch] of trees) {
+        // A thinner crown can have a smaller box, and its corner moves with it, so the instances are placed again.
+        const made = build("golden-tree", batch.props, batch.signature);
+        drop(batch);
+        if (made) batches.set(key, made);
+      }
+      old.dispose();
     },
     cull(eye, distance) {
       const limit = (distance + SQUARE / 2) ** 2;

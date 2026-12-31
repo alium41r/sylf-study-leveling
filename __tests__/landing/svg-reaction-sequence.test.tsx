@@ -22,7 +22,7 @@ vi.mock("next/link", () => ({
 beforeEach(() => {
   vi.stubEnv("NODE_ENV", "development");
   vi.useFakeTimers();
-  window.history.replaceState(null, "", "/companion-prototype");
+  window.history.replaceState(null, "", "/");
 });
 afterEach(() => {
   cleanup();

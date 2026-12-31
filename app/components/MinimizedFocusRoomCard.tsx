@@ -66,7 +66,8 @@ function lookupCachedSubjectName(subjectId: string | number | null | undefined):
  *  3. The server still reports an open StudySession (including cross-device or
  *     stale/glitched sessions) so it never hides silently on the user's account.
  */
-export function MinimizedFocusRoomCard() {
+/** `roomsOnly` is for Sylf World, which shows a person's own timer over their desk. */
+export function MinimizedFocusRoomCard({ roomsOnly = false }: { roomsOnly?: boolean } = {}) {
   const auth = useAuth();
   const user = auth?.user ?? null;
   const refreshStats = auth?.refreshStats;
@@ -535,7 +536,7 @@ export function MinimizedFocusRoomCard() {
     refreshStats,
   ]);
 
-  if (!activeMode || !display || !userId) return null;
+  if (!activeMode || !display || !userId || (roomsOnly && activeMode !== "room")) return null;
 
   const isRoom = activeMode === "room";
 

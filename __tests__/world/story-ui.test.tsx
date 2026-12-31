@@ -6,6 +6,7 @@ import { CHAPTERS } from "@/lib/world/story/chapters";
 import { fake, progress } from "./fake-engine";
 
 const mocks = vi.hoisted(() => ({ refreshStats: vi.fn(async () => {}) }));
+vi.mock("@/app/world/useCompany", () => ({ useCompany: () => "off" }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 vi.mock("@/app/components/AuthProvider", () => ({ useAuth: () => ({ refreshStats: mocks.refreshStats }) }));
 vi.mock("@/app/components/AcousticsContext", () => ({ useAcoustics: () => ({ isPlaying: false }) }));
@@ -13,8 +14,8 @@ vi.mock("@/app/components/CustomAudioContext", () => ({ useCustomAudio: () => ({
 
 const show = (world: ReturnType<typeof fake>) =>
   render(
-    <WorldInterface engine={world.typed} userKey="7" playerName="Mira" session={null} history={{ list: async () => [], restore: async () => true }}
-      onHome={vi.fn()} onGate={vi.fn()} onStudy={vi.fn()} onReload={vi.fn()} />,
+    <WorldInterface engine={world.typed} userKey="7" playerName="Mira" elsewhere={false} history={{ list: async () => [], restore: async () => true }}
+      onHome={vi.fn()} onGate={vi.fn()} onReload={vi.fn()} />,
   );
 const press = (key: string) => fireEvent.keyDown(document.activeElement ?? window, { key });
 const settle = () => act(async () => {});

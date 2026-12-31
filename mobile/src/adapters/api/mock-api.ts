@@ -9,7 +9,7 @@
  */
 
 import { UserStats } from "@/app/components/AuthProvider";
-import { CatalogItemDefinition, isRankSufficient } from "@/lib/shop-items";
+import { CatalogItemDefinition } from "@/lib/shop-items";
 import { DEFAULT_NOTIFICATION_PREFERENCES, NotificationPreferences } from "@/lib/notification-preferences";
 import { ACHIEVEMENTS_CATALOG } from "@/lib/achievements-catalog";
 import { mergeProfileStyleIntoCharacterConfig } from "@/lib/profile-style";
@@ -2044,133 +2044,6 @@ export function setupMockApiInterception(forceEnable: boolean = false): void {
           headers: { "Content-Type": "application/json" },
         });
       }
-      if (urlStr.includes("/api/shop/purchase")) {
-        let itemId: number | null = null;
-        try {
-          const body = typeof init.body === "string" ? JSON.parse(init.body) : {};
-          itemId = Number(body.itemId);
-        } catch {}
-
-        if (!itemId || isNaN(itemId)) {
-          return new Response(
-            JSON.stringify({ error: "Valid itemId is required" }),
-            { status: 400, headers: { "Content-Type": "application/json" } }
-          );
-        }
-
-        const shopItem = MOCK_SHOP_CATALOG.find((i) => i.id === itemId);
-        if (!shopItem) {
-          return new Response(
-            JSON.stringify({ error: "Item not found" }),
-            { status: 404, headers: { "Content-Type": "application/json" } }
-          );
-        }
-
-        if (!isRankSufficient(MOCK_STUDENT_USER.hunterRank, shopItem.rankRequirement)) {
-          return new Response(
-            JSON.stringify({ error: `Insufficient rank: Requires ${shopItem.rankRequirement}` }),
-            { status: 403, headers: { "Content-Type": "application/json" } }
-          );
-        }
-
-        if (MOCK_STUDENT_USER.sylph < shopItem.costSylph) {
-          return new Response(
-            JSON.stringify({ error: "Insufficient Sylph" }),
-            { status: 400, headers: { "Content-Type": "application/json" } }
-          );
-        }
-
-        const existing = mockUserInventory.find((i) => i.itemId === itemId);
-        if (existing && shopItem.category !== "CONSUMABLE") {
-          return new Response(
-            JSON.stringify({ error: "Item already owned" }),
-            { status: 400, headers: { "Content-Type": "application/json" } }
-          );
-        }
-
-        // Deduct currency
-        MOCK_STUDENT_USER.sylph -= shopItem.costSylph;
-
-        let targetRecord: MockInventoryRecord;
-        if (existing && shopItem.category === "CONSUMABLE") {
-          existing.quantity += 1;
-          targetRecord = existing;
-        } else {
-          const nextInvId = mockUserInventory.length > 0 ? Math.max(...mockUserInventory.map((i) => i.id)) + 1 : 1;
-          targetRecord = {
-            id: nextInvId,
-            userId: MOCK_STUDENT_USER.id,
-            itemId: shopItem.id,
-            quantity: 1,
-            isEquipped: false,
-            acquiredAt: new Date().toISOString(),
-            item: shopItem,
-          };
-          mockUserInventory.push(targetRecord);
-        }
-
-        return new Response(
-          JSON.stringify({
-            success: true,
-            remainingCurrency: MOCK_STUDENT_USER.sylph,
-            inventoryId: targetRecord.id,
-            newQuantity: targetRecord.quantity,
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
-        );
-      }
-      if (urlStr.includes("/api/inventory/equip")) {
-        let inventoryId: number | null = null;
-        try {
-          const body = typeof init.body === "string" ? JSON.parse(init.body) : {};
-          inventoryId = Number(body.inventoryId);
-        } catch {}
-
-        if (!inventoryId || isNaN(inventoryId)) {
-          return new Response(
-            JSON.stringify({ error: "Valid inventoryId is required" }),
-            { status: 400, headers: { "Content-Type": "application/json" } }
-          );
-        }
-
-        const target = mockUserInventory.find((i) => i.id === inventoryId);
-        if (!target) {
-          return new Response(
-            JSON.stringify({ error: "Item not found in inventory" }),
-            { status: 400, headers: { "Content-Type": "application/json" } }
-          );
-        }
-
-        target.isEquipped = !target.isEquipped;
-
-        // If equipping, unequip conflicting items in same slot or category
-        if (target.isEquipped) {
-          for (const other of mockUserInventory) {
-            if (other.id === target.id) continue;
-            if (!other.isEquipped) continue;
-
-            if (target.item.category === "CONSUMABLE" && other.item.category === "CONSUMABLE") {
-              other.isEquipped = false;
-            } else if (target.item.category !== "CONSUMABLE") {
-              const sameSlot = target.item.slot !== "NONE" && target.item.slot === other.item.slot;
-              const sameCat = target.item.category === other.item.category;
-              if (sameSlot || sameCat) {
-                other.isEquipped = false;
-              }
-            }
-          }
-        }
-
-        return new Response(
-          JSON.stringify({
-            success: true,
-            isEquipped: target.isEquipped,
-            itemSlot: target.item.slot,
-            item: target,
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
-        );
-      }
       if (urlStr.includes("/api/user/privacy")) {
         try {
           const body = typeof init.body === "string" ? JSON.parse(init.body) : {};
@@ -2803,35 +2676,6 @@ export function setupMockApiInterception(forceEnable: boolean = false): void {
       });
     }
 
-    if (urlStr.endsWith("/api/shop") || urlStr.includes("/api/shop?")) {
-      return new Response(
-        JSON.stringify({
-          catalog: MOCK_SHOP_CATALOG,
-          inventory: mockUserInventory.map((inv) => ({
-            itemId: inv.itemId,
-            quantity: inv.quantity,
-            isEquipped: inv.isEquipped,
-            item: inv.item,
-          })),
-          stats: {
-            level: MOCK_STUDENT_USER.level,
-            xp: MOCK_STUDENT_USER.currentXP,
-            rank: MOCK_STUDENT_USER.hunterRank,
-            currency: MOCK_STUDENT_USER.sylph,
-            skillPoints: 5,
-            endurance: 25,
-            tenacity: 20,
-            velocity: 18,
-            discipline: 30,
-            synthesis: 15,
-          },
-        }),
-        {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }
-      );
-    }
 
     if (urlStr.endsWith("/api/inventory") || urlStr.includes("/api/inventory?")) {
       return new Response(

@@ -11,6 +11,7 @@ import { thumbnail } from "@/lib/world/ui/thumbs";
 
 vi.mock("@/app/components/AuthProvider", () => ({ useAuth: () => ({ refreshStats: async () => {} }) }));
 vi.mock("@/app/components/LevelUpProvider", () => ({ useLevelUp: () => ({ isLevelUpVisible: false }) }));
+vi.mock("@/app/world/useCompany", () => ({ useCompany: () => "off" }));
 vi.mock("@/app/world/components/Market", () => ({ Market: ({ item }: { item: string }) => <p>Market at {item}</p> }));
 vi.mock("@/app/components/AcousticsContext", () => ({ useAcoustics: () => ({ isPlaying: false }) }));
 vi.mock("@/app/components/CustomAudioContext", () => ({ useCustomAudio: () => ({ isPlaying: false }) }));
@@ -38,8 +39,8 @@ function show(build: Partial<BuildUi> = {}, extra: Partial<WorldUiState> = {}) {
     })),
   };
   const view = render(
-    <WorldInterface engine={engine as unknown as WorldEngine} userKey="7" session={null} history={{ list: async () => [], restore: async () => true }}
-      onHome={vi.fn()} playerName="Ada" onGate={vi.fn()} onStudy={vi.fn()} onReload={vi.fn()} />,
+    <WorldInterface engine={engine as unknown as WorldEngine} userKey="7" elsewhere={false} history={{ list: async () => [], restore: async () => true }}
+      onHome={vi.fn()} playerName="Ada" onGate={vi.fn()} onReload={vi.fn()} />,
   );
   const change = (next: Partial<WorldUiState>) => act(() => {
     state = { ...state, ...next };

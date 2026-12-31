@@ -14,11 +14,14 @@ interface PlayViewProps {
   load: WorldLoad;
   userKey: string;
   settings: WorldSettings;
-  session: string | null;
+  /** Go straight to a desk, where a running session carries on. */
+  atDesk: boolean;
+  /** A study session is running on another device. */
+  elsewhere: boolean;
   onGate: () => void;
 }
 
-export default function PlayView({ load: first, userKey, settings, session, onGate }: PlayViewProps) {
+export default function PlayView({ load: first, userKey, settings, atDesk, elsewhere, onGate }: PlayViewProps) {
   const router = useRouter();
   const host = useRef<HTMLDivElement>(null);
   const [run, setRun] = useState({ load: first, attempt: 0 });
@@ -111,11 +114,11 @@ export default function PlayView({ load: first, userKey, settings, session, onGa
           engine={engine}
           userKey={userKey}
           playerName={run.load.player.name}
-          session={session}
+          atDesk={atDesk && run.attempt === 0}
+          elsewhere={elsewhere}
           history={history}
           onHome={() => void leave(() => router.push("/dashboard"))}
           onGate={() => void leave(onGate)}
-          onStudy={() => void leave(() => router.push("/timer"))}
           onReload={() => void reload()}
         />
       )}

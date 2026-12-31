@@ -7,6 +7,9 @@ import { chunkCounts, meshChunk, type ChunkMeshes } from "./islands";
 
 export { chunkCounts };
 
+/** Objects are drawn over any grid they share a surface with. */
+export const PROP_LAYER = 16;
+
 /**
  * Adds to `into` every chunk whose mesh can change when this cell does. A cell on a border also shows in its neighbours,
  * through hidden faces and the occlusion baked into corners, diagonals included.
@@ -23,7 +26,7 @@ export function dirtyChunks(grid: VoxelGrid, size: number, index: number, into: 
     for (let k = from(z); k <= to(z, nz); k++) for (let i = from(x); i <= to(x, nx); i++) if (i < cx && j < cy && k < cz) into.add(i + cx * (k + cz * j));
 }
 
-interface Entry { grid: VoxelGrid; size: number; meshes: Map<number, THREE.Mesh>; dirty: Set<number> }
+interface Entry { grid: VoxelGrid; size: number; layer: number; meshes: Map<number, THREE.Mesh>; dirty: Set<number> }
 
 interface ChunkRenderer {
   /** Registers a grid. Without ready meshes, every chunk that holds something waits to be built. */
@@ -40,6 +43,14 @@ interface ChunkRenderer {
 export function createChunkRenderer(scene: THREE.Scene): ChunkRenderer {
   const entries = new Map<VoxelGrid, Entry>();
   let pending = 0;
+
+  /** Each grid has a layer to itself, so a stair let into a hillside never flickers with it. Objects are above them all. */
+  const freeLayer = (): number => {
+    const used = new Set([...entries.values()].map(({ layer }) => layer));
+    let layer = 0;
+    while (used.has(layer) && layer < PROP_LAYER - 1) layer++;
+    return layer;
+  };
 
   const occupied = (entry: Entry): void => {
     const { grid, size, dirty } = entry;
@@ -73,7 +84,7 @@ export function createChunkRenderer(scene: THREE.Scene): ChunkRenderer {
       mesh.geometry = geometry;
       return;
     }
-    mesh = new THREE.Mesh(geometry, createVoxelMaterial({ cell: grid.cell }));
+    mesh = new THREE.Mesh(geometry, createVoxelMaterial({ cell: grid.cell, layer: entry.layer }));
     mesh.position.set(grid.origin.x, grid.origin.y, grid.origin.z);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -101,7 +112,7 @@ export function createChunkRenderer(scene: THREE.Scene): ChunkRenderer {
 
   return {
     add(grid, size, ready) {
-      const entry: Entry = { grid, size, meshes: new Map(), dirty: new Set() };
+      const entry: Entry = { grid, size, layer: freeLayer(), meshes: new Map(), dirty: new Set() };
       entries.set(grid, entry);
       if (ready) for (const [key, data] of ready) place(entry, key, data);
       else occupied(entry);

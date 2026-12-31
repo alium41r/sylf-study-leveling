@@ -300,8 +300,7 @@ describe("Phase 2 API routes hardening & performance", () => {
       expect(resetRes.headers.get("Retry-After")).toBe("120");
     });
 
-    it("shop/purchase and skills/unlock use tagged $queryRaw/$executeRaw with zero *Unsafe calls", async () => {
-      expect(readRepoFile("app/api/shop/purchase/route.ts")).not.toMatch(/Unsafe/);
+    it("skills/unlock uses tagged $queryRaw/$executeRaw with zero *Unsafe calls", async () => {
       expect(readRepoFile("app/api/skills/unlock/route.ts")).not.toMatch(/Unsafe/);
 
       const { POST: unlockPost } = await import("@/app/api/skills/unlock/route");
@@ -384,17 +383,6 @@ describe("Phase 2 API routes hardening & performance", () => {
         currentHp: 70,
         maxHp: 100,
       });
-    });
-
-    it("GET /api/shop returns catalog without unused dbItems query and sets private, no-store", async () => {
-      const { GET } = await import("@/app/api/shop/route");
-      mocks.prisma.userInventory.findMany.mockResolvedValueOnce([]);
-      mocks.prisma.userStats.findUnique.mockResolvedValueOnce(null);
-
-      const res = await GET(new NextRequest("http://localhost/api/shop"));
-      expect(res.status).toBe(200);
-      expect(res.headers.get("Cache-Control")).toBe("private, no-store");
-      expect(readRepoFile("app/api/shop/route.ts")).not.toContain("shop:db-items");
     });
 
     it("PATCH /api/conversations/[id] batches addMemberIds via createMany and single adder lookup", async () => {

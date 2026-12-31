@@ -9,6 +9,7 @@
  * solo StudySession, so nothing is counted twice).
  */
 import type { ReactNode } from "react";
+import type { FocusTimerLayoutProps } from "./components/FocusTimerLayoutProps";
 
 export type FocusTimerBridgeEventType = "start" | "pause" | "resume" | "phase" | "end";
 
@@ -38,4 +39,23 @@ export interface FocusScreenProps {
    * null stays on the page (the room) and just resets to the ready state.
    */
   endRedirect?: string | null;
+  /*
+   * The study hologram at a desk in Sylf World (app/world/components/desk). All absent = the behaviour above.
+   */
+  /** What is being studied, used instead of the address's search params. */
+  target?: { subjectId: string | null; subjectName: string; questId: string | null };
+  /**
+   * Draws the timer instead of the Focus layout, inside FocusClockProvider and the tools provider. The host owns the
+   * scene around it, so no backdrop picker, eye-comfort dimming, desk companion or separate error banner is added.
+   */
+  renderTimer?: (props: FocusTimerLayoutProps) => ReactNode;
+  /** Draws the "Session ended" screen instead of the Focus one. */
+  renderEnded?: (leave: () => void) => ReactNode;
+  /** Called when a session is over (here or on another device) instead of redirecting or resetting. */
+  onEnded?: () => void;
+  /**
+   * The screen puts a synchronous "pause if running" here, and also pauses itself when it unmounts.
+   * Closing or hiding the page does not unmount it, so that time still counts.
+   */
+  pauseHandleRef?: { current: (() => void) | null };
 }

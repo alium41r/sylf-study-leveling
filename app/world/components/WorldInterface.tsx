@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useEffectEvent, useState, useSyncExternalStore, type MouseEvent } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import { Button, Callout, Disclosure, Segmented } from "@/app/components/aloft/ui";
 import { useAuth } from "@/app/components/AuthProvider";
 import { useLevelUp } from "@/app/components/LevelUpProvider";
 import type { WorldEngine, WorldPaid } from "@/lib/world/contracts";
 import type { WorldVersionInfo } from "@/lib/world/doc";
+import { useCompany } from "../useCompany";
 import { useWorld } from "../useWorld";
 import { AudioRow } from "./AudioRow";
 import { Book } from "./Book";
@@ -13,6 +15,7 @@ import { Controls } from "./Controls";
 import { Camera } from "./Camera";
 import { Dialogue } from "./Dialogue";
 import { ExploreHud, type Panel } from "./ExploreHud";
+import { FriendsPanel } from "./FriendsPanel";
 import { Sheet } from "./kit";
 import { TravelPanel } from "./MapPanel";
 import { Locker } from "./Locker";
@@ -30,6 +33,9 @@ import { useRefusalEcho } from "./build/CursorChip";
 import { HistoryPanel } from "./HistoryPanel";
 import styles from "../world.module.css";
 
+/** The timer and its tools arrive only when somebody sits down to study. */
+const Desk = dynamic(() => import("./desk/Desk"), { ssr: false });
+
 export interface WorldHistory {
   list: () => Promise<WorldVersionInfo[] | null>;
   restore: (id: string) => Promise<boolean>;
@@ -40,26 +46,27 @@ interface WorldInterfaceProps {
   userKey: string;
   /** The person's own name, as the book writes it. */
   playerName: string;
-  /** Where the running study session lives, or null. */
-  session: string | null;
+  /** Go straight to a desk, where a running session carries on. */
+  atDesk?: boolean;
+  /** A study session is running on another device, so walking about here is not study. */
+  elsewhere: boolean;
   history: WorldHistory;
   onHome: () => void;
   onGate: () => void;
-  onStudy: () => void;
   onReload: () => void;
 }
 
 /** A right panel and its margins, in CSS pixels. The Market's is wider, as its stylesheet says. */
 const PANEL_ROOM = 432;
 const marketRoom = () => Math.round(Math.min(760, window.innerWidth * 0.6)) + 32;
-const KEYS: Record<string, Panel> = { m: "travel", j: "book", k: "market", l: "locker" };
+const KEYS: Record<string, Panel> = { m: "travel", j: "book", k: "market", l: "locker", f: "friends" };
 
 const subscribeVisibility = (listener: () => void) => {
   document.addEventListener("visibilitychange", listener);
   return () => document.removeEventListener("visibilitychange", listener);
 };
 
-export function WorldInterface({ engine, userKey, playerName, session, history, onHome, onGate, onStudy, onReload }: WorldInterfaceProps) {
+export function WorldInterface({ engine, userKey, playerName, atDesk = false, elsewhere, history, onHome, onGate, onReload }: WorldInterfaceProps) {
   const phase = useWorld(engine, (s) => s.phase);
   const progress = useWorld(engine, (s) => s.progress);
   const progressLabel = useWorld(engine, (s) => s.progressLabel);
@@ -76,6 +83,7 @@ export function WorldInterface({ engine, userKey, playerName, session, history, 
   const [draftAsk, setDraftAsk] = useState<"leave" | "off" | null>(null);
   const hidden = useSyncExternalStore(subscribeVisibility, () => document.hidden, () => false);
   const scene = useWorld(engine, (s) => s.scene ?? null);
+  const desk = useWorld(engine, (s) => (s.mode === "explore" && !s.scene ? (s.desk ?? null) : null));
   const asked = useWorld(engine, (s) => s.panelRequest ?? null);
   const petCard = useWorld(engine, (s) => s.petCard ?? false);
   const [payment, setPayment] = useState<Payment | null>(null);
@@ -86,6 +94,16 @@ export function WorldInterface({ engine, userKey, playerName, session, history, 
   const ready = phase === "ready";
   // The gate's picture stays over the first frames and dissolves into them, so there is never a blank one.
   const [veil, setVeil] = useState(!ready);
+
+  const company = useCompany(engine, Number(userKey), ready);
+
+  // Whoever arrives with their timer running goes to a desk, once.
+  const sent = useRef(!atDesk);
+  useEffect(() => {
+    if (sent.current || !ready || scene) return;
+    sent.current = true;
+    engine.takeDesk();
+  }, [engine, ready, scene]);
 
   // Settings, the Market and the Locker leave the world running, so what changes can be seen beside them.
   const paused = menu || !!dialog || !!draftAsk || hidden || celebrating || panel === "travel" || panel === "book" || panel === "history";
@@ -179,7 +197,14 @@ export function WorldInterface({ engine, userKey, playerName, session, history, 
     }
     const target = event.target as HTMLElement | null;
     if (target?.closest?.("input, textarea, select, [contenteditable=true]") || dialog || menu || draftAsk) return;
+    // The timer has the keys while someone studies.
+    if (desk) return;
     const key = event.key.toLowerCase();
+    if (key === "t" && mode === "explore" && !panel) {
+      event.preventDefault();
+      engine.takeDesk();
+      return;
+    }
     if (key === "p" && hasCamera && mode === "explore" && !panel) {
       event.preventDefault();
       setCamera(true);
@@ -226,18 +251,19 @@ export function WorldInterface({ engine, userKey, playerName, session, history, 
       {mode === "build" ? (
         <BuildHud engine={engine} userKey={userKey} onExit={leaveBuild} onDraft={toggleDraft} onSettings={() => setPanel("settings")} onHistory={() => setPanel("history")} onMarket={(sku) => { setWanted(sku); setPanel("market"); }} />
       ) : (
-        scene || camera ? null : (
-          <ExploreHud engine={engine} userKey={userKey} playerName={playerName} session={session} onPanel={setPanel} onCamera={hasCamera ? () => setCamera(true) : undefined} onMenu={() => setMenu(true)} onBuild={build} covered={panel !== null || menu || !!dialog || petCard} />
+        scene || camera || desk ? null : (
+          <ExploreHud engine={engine} userKey={userKey} playerName={playerName} elsewhere={elsewhere} onPanel={setPanel} onCamera={hasCamera ? () => setCamera(true) : undefined} onMenu={() => setMenu(true)} onBuild={build} covered={panel !== null || menu || !!dialog || petCard} />
         )
       )}
 
       {/* While exploring, the HUD ranks these against everything else it has to say. */}
       {mode === "build" ? (
         <div className={styles.notes}>
-          {session ? <SessionNote /> : null}
+          {elsewhere ? <SessionNote /> : null}
           <div aria-live="polite">{toast && toast.id !== refused ? <Toast key={toast.id} text={toast.text} tone={toast.tone} /> : null}</div>
         </div>
       ) : null}
+      {desk ? <Desk key={desk.id} engine={engine} userId={Number(userKey)} title={desk.title} /> : null}
       <div className={styles.conflictHost}><ConflictCard engine={engine} /></div>
 
       {/* Kept mounted under Settings, so closing it comes back here and focus still has its way home. */}
@@ -262,6 +288,7 @@ export function WorldInterface({ engine, userKey, playerName, session, history, 
           {panel === "book" ? <Book engine={engine} playerName={playerName} onClose={close} onPaid={onPaid} /> : null}
           {panel === "market" ? <Market engine={engine} playerName={playerName} item={wanted} onClose={close} onPaid={onPaid} /> : null}
           {panel === "locker" ? <Locker engine={engine} playerName={playerName} onClose={close} onPlace={setPanel} /> : null}
+          {panel === "friends" ? <FriendsPanel engine={engine} status={company} onClose={close} /> : null}
           {panel === "settings" ? (
             <Sheet title="Settings" side="right" onClose={close}>
               <SettingsPane engine={engine} />
@@ -273,7 +300,7 @@ export function WorldInterface({ engine, userKey, playerName, session, history, 
         </>
       )}
       {draftAsk ? <DraftAsk engine={engine} leaving={draftAsk === "leave"} onDecide={decide} onClose={() => setDraftAsk(null)} /> : null}
-      {dialog ? <WorldDialog dialog={dialog} onClose={() => engine.closeDialog()} onStudy={onStudy} /> : null}
+      {dialog ? <WorldDialog dialog={dialog} onClose={() => engine.closeDialog()} /> : null}
     </div>
   );
 }

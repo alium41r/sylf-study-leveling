@@ -15,7 +15,7 @@ export const progress = (patch: Partial<WorldProgress> = {}): WorldProgress => (
 export function fake(patch: Record<string, unknown> = {}) {
   let state = {
     phase: "ready", progress: 1, progressLabel: "", error: null, mode: "explore", paused: false, island: "dawnreach",
-    prompt: null, dialog: null, toast: null, save: "saved", bag: { earth: 1200, timber: 30, stone: 20, lumen: 4 }, echoes: [], guide: [],
+    prompt: null, dialog: null, toast: null, save: "saved", bag: { earth: 1200, timber: 30, stone: 20, lumen: 4 }, echoes: [], guide: [], seated: false, desk: null, friends: [], waves: 0,
     name: "Aurelia", avatar: { ...DEFAULT_LOOK }, wear: { head: null, neck: null, back: null }, promise: "", letter: "",
     pet: { kind: "dragon", name: "Ember", mode: "home", at: null, wear: [] }, petCard: false, story: progress(), scene: null,
     busy: false, panelRequest: null, savedBlueprints: [], settings: { ...DEFAULT_SETTINGS }, build: { pending: null, draft: false },
@@ -31,6 +31,7 @@ export function fake(patch: Record<string, unknown> = {}) {
     enterBuild: vi.fn(), saveNow: vi.fn(async () => {}), resolveConflict: vi.fn(async () => {}), deleteBlueprint: vi.fn(),
     setWear: vi.fn(), setPetWear: vi.fn(), tellPet: vi.fn(), closePetCard: vi.fn(), setPromise: vi.fn(), setLetter: vi.fn(),
     beginStory: vi.fn(), advanceScene: vi.fn(), skipScene: vi.fn(), clearPanelRequest: vi.fn(),
+    standUp: vi.fn(), takeDesk: vi.fn(), setStudy: vi.fn(), setCompany: vi.fn(), moveCompanion: vi.fn(), waveCompanion: vi.fn(), wave: vi.fn(), visit: vi.fn(), presence: vi.fn(() => null),
     buy: ok(), finishChapter: ok(), finishQuest: ok(), takeJob: ok(), finishJob: ok(), leaveJob: ok(), lightCandle: ok(), takePhoto: vi.fn(async (): Promise<Blob | null> => new Blob(["x"], { type: "image/jpeg" })),
   };
   const set = (next: Record<string, unknown>) => act(() => {

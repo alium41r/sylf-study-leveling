@@ -162,7 +162,7 @@ const noOverflow = () =>
 let error;
 try {
   await b.viewport(1440, 1000);
-  await b.navigate(`${base}/companion-prototype`);
+  await b.navigate(`${base}/`);
   await sleep(500);
   await b.evaluate(
     `window.qaOriginalSvg=${hero}.querySelector('svg');window.qaHood=${hero}.querySelector('[data-part="hood"]');true`

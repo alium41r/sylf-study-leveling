@@ -107,7 +107,7 @@ describe("spaces navigation catalog", () => {
   });
 
   it("hides the navigation on the same routes the previous sidebar did", () => {
-    for (const path of ["/", "/login", "/register", "/focus", "/onboarding", "/companion-prototype", "/settings", "/settings/appearance", "/focus-party/1", "/world"]) {
+    for (const path of ["/", "/login", "/register", "/focus", "/onboarding", "/settings", "/settings/appearance", "/focus-party/1", "/world"]) {
       expect([path, showsSpacesNavigation(path)]).toEqual([path, false]);
     }
     for (const path of ["/dashboard", "/notes", "/locker", "/focus/abc", "/social/chat/1"]) {

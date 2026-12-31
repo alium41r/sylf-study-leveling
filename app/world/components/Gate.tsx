@@ -7,6 +7,7 @@ import { Button, Callout } from "@/app/components/aloft/ui";
 import { clearBackup, readBackup, reconcile, writeBackup } from "@/lib/world/client";
 import type { WorldLoad, WorldSettings } from "@/lib/world/contracts";
 import { balance, bill } from "@/lib/world/economy";
+import type { OpenSession } from "@/lib/world/ui/session";
 import { Controls } from "./Controls";
 import { Sheet, Surface } from "./kit";
 import { Materials } from "./Materials";
@@ -20,11 +21,12 @@ interface GateProps {
   userKey: string;
   /** The server cannot hold the island just now. */
   deviceOnly: boolean;
-  /** Where the running study session lives, or null. */
-  session: string | null;
+  /** The running study session, or null. */
+  session: OpenSession | null;
   settings: WorldSettings;
   onSettings: (settings: WorldSettings) => void;
-  onEnter: () => void;
+  /** Opens the world, at a desk when asked. */
+  onEnter: (atDesk?: boolean) => void;
 }
 
 export function Gate({ load, userKey, deviceOnly, session, settings, onSettings, onEnter }: GateProps) {
@@ -55,15 +57,20 @@ export function Gate({ load, userKey, deviceOnly, session, settings, onSettings,
           <Materials bag={bag} label="Your materials" />
         </div>
         {deviceOnly ? <Callout tone="caution" title="Saving to your account is not available right now">Your work is kept on this device.</Callout> : null}
-        {session ? (
+        {session && !session.here ? (
           <>
-            <Callout title="A study session is running">World waits until your session is paused or finished, because time here never counts as study.</Callout>
-            <Link href={session} className={styles.linkEmphasis}>Go to your session</Link>
+            <Callout title="A study session is running on another device">Pause or finish it there first, so its time is counted once.</Callout>
+            <Link href={session.href} className={styles.linkEmphasis}>Go to your session</Link>
           </>
         ) : versions.use === "choose" ? (
           <Button variant="emphasis" onClick={() => setAsking(true)}>Choose a version</Button>
+        ) : session ? (
+          <>
+            <p>Your timer is running. Take a desk and it carries on in front of you.</p>
+            <Button variant="emphasis" onClick={() => onEnter(true)}>Take your desk</Button>
+          </>
         ) : (
-          <Button variant="emphasis" onClick={onEnter}>Enter</Button>
+          <Button variant="emphasis" onClick={() => onEnter()}>Enter</Button>
         )}
         <nav className={styles.gateLinks} aria-label="World gate">
           <Button variant="ghost" size="small" icon={<Keyboard aria-hidden="true" />} onClick={() => setOpen("controls")}>Controls</Button>
@@ -71,7 +78,7 @@ export function Gate({ load, userKey, deviceOnly, session, settings, onSettings,
           <Link href="/dashboard" className={styles.linkQuiet}><ArrowLeft size={16} aria-hidden="true" />Home</Link>
         </nav>
       </Surface>
-      {asking && !session ? (
+      {asking && (!session || session.here) ? (
         <Sheet title="Two versions of your island" onClose={() => setAsking(false)}>
           <p>This device has changes that were never saved to your account, and your account has newer work. Choose which one to carry on with.</p>
           <div className={styles.stack}>

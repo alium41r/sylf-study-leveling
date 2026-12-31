@@ -129,6 +129,9 @@ export async function attachRealtimeAuth(): Promise<SupabaseClient | null> {
   if (!sb) return null;
   const jwt = await getRealtimeJwt();
   if (!jwt) return null;
+  // supabase-js asks this for a token at every heartbeat, and by default answers with the anonymous key, which puts private
+  // channels out of reach within half a minute. The cache behind it also renews the 30 minute token.
+  sb.realtime.accessToken = async () => (await getRealtimeJwt()) ?? sb.realtime.accessTokenValue;
   try {
     await sb.realtime.setAuth(jwt);
     return sb;

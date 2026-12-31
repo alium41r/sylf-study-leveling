@@ -2,7 +2,7 @@
 
 **Current contract** for the 3D world at `/world`: a small archipelago of voxel islands that a scholar explores and builds on, with a story that moves on as they study. It runs in the browser on computers only; phones, tablets and small windows get a notice.
 
-World shares one economy with the rest of Sylf: its level is the Sylf level and its money is Sylph (see [One economy](#one-economy)). Time spent in World never counts as study, and nothing done only in World pays XP or Sylph. World pauses while a study session is running (`lib/world/ui/session.ts`).
+World shares one economy with the rest of Sylf: its level is the Sylf level and its money is Sylph (see [One economy](#one-economy)). Time spent in World counts as study only at a desk with the timer running (see [Studying at a desk](#studying-at-a-desk)), and nothing done only in World pays XP or Sylph.
 
 ## The islands
 
@@ -14,7 +14,7 @@ World shares one economy with the rest of Sylf: its level is the Sylf level and 
 | Market Isle | The merchant, who opens the Market |
 | The far islet | A floating rock with one lamp, reached by gliding |
 
-Ten echo stones with short stories are spread over the islands. World is single-player. Seat ids name their group and place, so live company could be added later without renaming them.
+Ten echo stones with short stories are spread over the islands. Friends who are in World at the same time can see each other (see [Friends](#friends)).
 
 ## Where things live
 
@@ -60,13 +60,31 @@ Two rules keep the rest of the site light. Nothing under `app/world` may statica
 
 It lives on the home island. `E` beside it offers Greet, Come with me, Sit here and Go home; it can also be called from the Locker. Where it was told to sit is saved. `lib/world/actors/pets.ts` lists the kinds, so another pet needs a model and a name. The dragon is the first.
 
+## Studying at a desk
+
+Sitting down at any desk opens the study timer over it as a see-through hologram, drawn from the sitter's eyes, so whoever is across the table stays in view. `T` goes straight to a desk from anywhere: across from a friend who is studying in the Library, or at a long table.
+
+- It is the real timer. `app/world/components/desk/Desk.tsx` mounts `FocusScreen` with its own `target` and `renderTimer`; time, breaks, saving and rewards have no second implementation. The study tools come along.
+- Standing up pauses the timer, and so does leaving World. Nothing but a desk counts time.
+- A session running on this device is picked up by taking a desk. One running on another device has to be ended there or on the Focus page.
+- The rest of the interface and its shortcut keys are away while seated, because the timer has its own keys. The world is drawn at 30 frames a second then.
+
+## Friends
+
+Friends (added in Social) who are in World at the same time see each other walk, sit, wave and wear what they own. Each has a name over their head, with their study clock while they are at a desk. The friends panel (`F`) lists them and goes to them. `E` beside one waves.
+
+- There is no game server. Each person publishes on one private Supabase Realtime channel, `world:<user id>`, and listens to those of their friends. Only the owner may publish and only accepted, unblocked friends may read; the database decides (`20261231120000_sylf_world_company`).
+- `GET /api/world/company` lists whom to listen to and what this person shares. The Social privacy settings for online status and current session apply here.
+- `lib/world/company/protocol.ts` reads every message as hostile. At most twelve friends are drawn. Nothing about them is stored.
+- Without Realtime configured, World works alone. Nobody else's island can be visited, and strangers never see each other.
+
 ## The Market and the Locker
 
 The Market (`K`, or the merchant) and the Locker (`L`, or the chest at home) exist only inside World. `/shop`, `/inventory` and `/locker` lead to `/world?open=market` and `/world?open=locker`; `&item=<sku>` opens the Market on one thing. The old tables and what people own in them are kept.
 
 ## Saving
 
-- One `WorldIsland` row per scholar holds the island as a `WorldDoc`. `WorldIslandVersion` keeps the newest twelve earlier copies. Both tables are server-only: row level security is on with no policies, and the client roles have no grants. Migration: `20261222000000_sylf_world_islands`. Progress, receipts, jobs and side quests follow the same rules (`20261223000000_sylf_world_progress`, `20261231000000_sylf_world_candle`).
+- One `WorldIsland` row per scholar holds the island as a `WorldDoc`. `WorldIslandVersion` keeps the newest twelve earlier copies. Both tables are server-only: row level security is on with no policies, and the client roles have no grants. Migration: `20261222000000_sylf_world_islands`. Progress, receipts, jobs and side quests follow the same rules (`20261223000000_sylf_world_progress`, `20261231000000_sylf_world_candle`). Friends have no table.
 - `GET` and `PUT /api/world` load and save; `/api/world/history` lists earlier copies and puts one back. The session decides whose island it is. `parseWorldDoc` in `doc.ts` is the one reader for every copy and treats its input as hostile.
 - Each save names the revision it was based on. If the island changed elsewhere, the scholar chooses which one to keep.
 - Every save is first written to the device, and that copy is dropped only when the server has confirmed it.

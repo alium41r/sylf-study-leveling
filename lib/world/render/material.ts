@@ -14,7 +14,7 @@ export const sharedUniforms = {
   uLit: { value: [1, 1, 1, 1, 1, 1, 1, 1] },
   /** How drained of colour the world is, 0 to 1. The lamp by the book keeps its own. */
   uDrain: { value: 0 },
-  /** The golden tree: brightness, the light it gives, the share of its leaves that have gone, and how brown they are. */
+  /** The golden tree: brightness, the light it gives, the share of its crown that has gone (its model is built to it), and how brown the leaves are. */
   uTree: { value: new THREE.Vector4(1, 0, 0, 0) },
 };
 
@@ -22,7 +22,7 @@ export const REGIONS = { story: 0, plaza: 1, bridges: 2, library: 3, market: 4, 
 
 /** Which part of the world a point belongs to. The vertex shader below says the same in GLSL. */
 export function regionOf(x: number, y: number, z: number): number {
-  if (Math.hypot(x + 3, z + 22) < 1.6) return REGIONS.story;
+  if (y < 8.2 && Math.hypot(x + 3, z + 22) < 1.6) return REGIONS.story;
   if (y < -5 && z > 42) return x < 0 ? REGIONS.library : REGIONS.market;
   if (x <= -60) return REGIONS.home;
   if (x > 47 && z < 0 && z > -30) return REGIONS.far;
@@ -35,8 +35,10 @@ export interface VoxelMaterialOptions {
   sway?: boolean;
   /** A pale blueprint of something not built yet. */
   ghost?: boolean;
-  /** The golden tree, whose leaves thin, brown and glow with the story. */
+  /** The golden tree, whose leaves brown and glow with the story. */
   leaves?: boolean;
+  /** Which of two surfaces in the same place is seen: the higher. Without it they flicker through each other. */
+  layer?: number;
 }
 
 const VERTEX_PARS = /* glsl */ `
@@ -49,7 +51,7 @@ uniform float uLit[8];
 uniform float uDrain;
 varying vec2 vStory;
 int voxelRegion(vec3 p) {
-  if (length(p.xz - vec2(-3.0, -22.0)) < 1.6) return 0;
+  if (p.y < 8.2 && length(p.xz - vec2(-3.0, -22.0)) < 1.6) return 0;
   if (p.y < -5.0 && p.z > 42.0) return p.x < 0.0 ? 3 : 4;
   if (p.x <= -60.0) return 6;
   if (p.x > 47.0 && p.z < 0.0 && p.z > -30.0) return 5;
@@ -156,10 +158,9 @@ float seam = edgeAny * near * (1.0 - crest);
 diffuseColor.rgb *= 1.0 - seam * (isSide ? 0.11 : 0.065);
 diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.3 + 0.012, crest);
 #ifdef VOXEL_TREE
-// Leaves are told from wood by their colour. They go in small clumps, so a thinned crown looks ragged.
-bool leaf = vColor.g > vColor.r * 0.39;
+// Only leaves sway, and that is how they are told from wood.
+bool leaf = vShade.w > 0.5;
 if (leaf) {
-  if (voxelHash(floor(cellId / 4.0) + 7.0) < uTree.z) discard;
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.46, 0.36, 0.5), uTree.w);
 }
 diffuseColor.rgb *= uTree.x;
@@ -202,8 +203,8 @@ totalEmissiveRadiance += diffuseColor.rgb * uTree.y * (leaf ? 1.0 : 0.3);
 
 const cache = new Map<string, THREE.Material>();
 
-export function createVoxelMaterial({ cell, sway = false, ghost = false, leaves = false }: VoxelMaterialOptions): THREE.Material {
-  const key = `${cell}:${sway}:${ghost}:${leaves}`;
+export function createVoxelMaterial({ cell, sway = false, ghost = false, leaves = false, layer = 0 }: VoxelMaterialOptions): THREE.Material {
+  const key = `${cell}:${sway}:${ghost}:${leaves}:${layer}`;
   const cached = cache.get(key);
   if (cached) return cached;
 
@@ -214,6 +215,10 @@ export function createVoxelMaterial({ cell, sway = false, ghost = false, leaves 
     material.depthWrite = false;
     material.polygonOffset = true;
     material.polygonOffsetFactor = -1;
+  } else if (layer > 0) {
+    // Two steps of the depth buffer a layer: more than rounding can undo, and far too little to show through anything.
+    material.polygonOffset = true;
+    material.polygonOffsetUnits = -2 * layer;
   }
   if (sway || leaves) material.defines = { ...(sway ? { VOXEL_SWAY: "" } : {}), ...(leaves ? { VOXEL_TREE: "" } : {}) };
   material.onBeforeCompile = (shader) => {

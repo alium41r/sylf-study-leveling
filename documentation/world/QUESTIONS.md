@@ -5,7 +5,7 @@ Written during the night of 31 December 2026. Nothing here stopped the work: eac
 ## Needs your yes
 
 1. **Merge into `main`?** All of World is on the branch `sylf-world`. Nothing was merged or pushed.
-2. **Run a production build?** It uses most of this Mac's memory, so it was left for you. It should pass before a merge.
+2. ~~**Run a production build?**~~ Answered 31 December 2026: it was run and passes. World itself was not opened signed in on that build.
 
 ## Choices made for you
 
